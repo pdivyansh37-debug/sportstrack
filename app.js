@@ -258,23 +258,26 @@ let telemetryChart = null;
 function initMediaPipePose() {
   try {
     if (window.Pose) {
-      poseDetector = new window.Pose({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
-      });
-      poseDetector.setOptions({
-        modelComplexity: 1,
-        smoothLandmarks: true,
-        enableSegmentation: false,
-        smoothSegmentation: false,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      });
-      poseDetector.onResults(onPoseResults);
+      if (!poseDetector) {
+        poseDetector = new window.Pose({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
+        });
+        poseDetector.setOptions({
+          modelComplexity: 1,
+          smoothLandmarks: true,
+          enableSegmentation: false,
+          smoothSegmentation: false,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+        poseDetector.onResults(onPoseResults);
+        console.log('✅ MediaPipe Pose initialized with pinned stable CDN');
+      }
     } else {
-      console.warn('MediaPipe Pose CDN not yet loaded on window.');
+      console.warn('MediaPipe Pose CDN not yet loaded on window, will auto-initialize upon stream start.');
     }
   } catch (err) {
-    console.warn('MediaPipe initialization note:', err);
+    console.error('MediaPipe initialization note:', err);
   }
 }
 
@@ -1269,42 +1272,90 @@ async function switchVideoSource(source) {
  */
 async function startWebcam() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
-    });
-    elements.webcam.srcObject = stream;
-    await elements.webcam.play();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Camera access requires HTTPS or http://localhost. If running locally, please serve via http://localhost:3000 instead of opening index.html directly as a file:// URL.');
+    }
 
     if (!poseDetector) {
       initMediaPipePose();
     }
 
-    let isProcessingCameraFrame = false;
-    const processCameraFrame = async () => {
-      if (state.videoSource === 'camera' && elements.webcam.readyState >= 2 && !elements.webcam.paused) {
-        if (!poseDetector) {
-          initMediaPipePose();
-        }
-        if (poseDetector && !isProcessingCameraFrame) {
-          isProcessingCameraFrame = true;
-          try {
-            await poseDetector.send({ image: elements.webcam });
-          } catch (err) {
-            console.error('Camera Pose Detection Exception:', err);
-          } finally {
-            isProcessingCameraFrame = false;
+    if (elements.framingPill) {
+      elements.framingPill.textContent = '📷 Starting Camera...';
+      elements.framingPill.style.borderColor = 'var(--cyan-primary)';
+      elements.framingPill.style.color = 'var(--cyan-primary)';
+    }
+
+    // Try MediaPipe's official Camera utility if loaded
+    if (window.Camera && typeof window.Camera === 'function') {
+      if (cameraInstance) {
+        try { cameraInstance.stop(); } catch (e) {}
+        cameraInstance = null;
+      }
+
+      let isProcessing = false;
+      cameraInstance = new window.Camera(elements.webcam, {
+        onFrame: async () => {
+          if (state.videoSource === 'camera' && elements.webcam.readyState >= 2) {
+            if (!poseDetector) {
+              initMediaPipePose();
+            }
+            if (poseDetector && !isProcessing) {
+              isProcessing = true;
+              try {
+                await poseDetector.send({ image: elements.webcam });
+              } catch (err) {
+                console.warn('Camera Pose frame process warning:', err);
+              } finally {
+                isProcessing = false;
+              }
+            }
+          }
+        },
+        width: 1280,
+        height: 720
+      });
+
+      await cameraInstance.start();
+      state.isStreaming = true;
+      console.log('✅ Camera stream running via MediaPipe Camera utility');
+    } else {
+      // Fallback: Standard getUserMedia + requestAnimationFrame
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
+      });
+      elements.webcam.srcObject = stream;
+      await elements.webcam.play();
+      state.isStreaming = true;
+
+      let isProcessingCameraFrame = false;
+      const processCameraFrame = async () => {
+        if (state.videoSource === 'camera' && elements.webcam.readyState >= 2 && !elements.webcam.paused) {
+          if (!poseDetector) {
+            initMediaPipePose();
+          }
+          if (poseDetector && !isProcessingCameraFrame) {
+            isProcessingCameraFrame = true;
+            try {
+              await poseDetector.send({ image: elements.webcam });
+            } catch (err) {
+              console.warn('Camera Pose Detection Exception:', err);
+            } finally {
+              isProcessingCameraFrame = false;
+            }
           }
         }
-      }
-      if (state.videoSource === 'camera') {
-        requestAnimationFrame(processCameraFrame);
-      }
-    };
+        if (state.videoSource === 'camera') {
+          requestAnimationFrame(processCameraFrame);
+        }
+      };
 
-    requestAnimationFrame(processCameraFrame);
+      requestAnimationFrame(processCameraFrame);
+      console.log('✅ Camera stream running via getUserMedia loop');
+    }
   } catch (err) {
-    console.warn('Camera access unavailable. Falling back to Demo Mode.', err);
-    alert('Camera permission denied or camera device not found. Switching to Simulated Demo Mode.');
+    console.warn('Camera access error:', err);
+    alert(`Camera Notice: ${err.message || 'Camera permission denied or camera device unavailable.'}\n\nFalling back to Interactive Simulator Demo.`);
     switchVideoSource('demo');
   }
 }
@@ -1358,6 +1409,7 @@ function startDemoSimulation() {
     cancelAnimationFrame(demoAnimationFrameId);
     demoAnimationFrameId = null;
   }
+  state.isDemoRunning = true;
 
   const runDemo = () => {
     if (state.videoSource !== 'demo') return;
@@ -1387,8 +1439,8 @@ function onPoseResults(results) {
     updateFPS();
 
     const container = elements.overlay.parentElement;
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 450;
+    const width = Math.max(320, container ? container.clientWidth : 800);
+    const height = Math.max(180, container ? container.clientHeight : 450);
     
     if (elements.overlay.width !== width || elements.overlay.height !== height) {
       elements.overlay.width = width;
@@ -1418,17 +1470,21 @@ function onPoseResults(results) {
     const activeAthlete = athleteManager.getActiveAthlete();
 
     // 1. Evaluate Body Framing & Stencil Fit
-    const framing = evaluateBodyFraming(landmarks, width, height);
+    let framing = { state: 'PERFECT', text: '🎯 Body Aligned', color: '#10b981' };
+    try {
+      framing = evaluateBodyFraming(landmarks, width, height);
+      if (elements.framingPill) {
+        elements.framingPill.textContent = framing.text;
+        elements.framingPill.style.borderColor = framing.color;
+        elements.framingPill.style.color = framing.color;
+      }
+    } catch (e) {}
+
     const isAligned = framing.state === 'PERFECT';
-
-    if (elements.framingPill) {
-      elements.framingPill.textContent = framing.text;
-      elements.framingPill.style.borderColor = framing.color;
-      elements.framingPill.style.color = framing.color;
-    }
-
     if (state.showSilhouette) {
-      drawBodySilhouetteStencil(ctx, width, height, isAligned);
+      try {
+        drawBodySilhouetteStencil(ctx, width, height, isAligned);
+      } catch (e) {}
     }
 
     // 2. Handle Auto-Calibration Samples
@@ -1469,8 +1525,15 @@ function onPoseResults(results) {
       riskData.valgusRight = Math.round(riskData.valgusRight + state.neutralOffsetValgusR);
     }
 
-    const repData = repTracker.update(landmarks, riskData);
-    const jumpData = jumpTracker.update(landmarks);
+    let repData = { repCount: repTracker.repCount, phase: 'IDLE', romPercent: 0, newRepCompleted: false };
+    try {
+      repData = repTracker.update(landmarks, riskData);
+    } catch (e) {}
+
+    let jumpData = null;
+    try {
+      jumpData = jumpTracker.update(landmarks);
+    } catch (e) {}
 
     if (riskData.score > state.maxRiskScore) {
       state.maxRiskScore = riskData.score;
@@ -1505,13 +1568,25 @@ function onPoseResults(results) {
 
     // 5. Render Skeleton & Visuals with Exact Geometric Mapping
     if (state.showGrid) {
-      drawCenterAlignmentGrid(ctx, width, height, landmarks, activeVideo, isMirrored);
+      try {
+        drawCenterAlignmentGrid(ctx, width, height, landmarks, activeVideo, isMirrored);
+      } catch (e) {
+        console.warn('Grid render note:', e);
+      }
     }
     if (state.showSkeleton) {
-      drawBiomechanicalSkeleton(ctx, width, height, landmarks, riskData, activeVideo, isMirrored);
+      try {
+        drawBiomechanicalSkeleton(ctx, width, height, landmarks, riskData, activeVideo, isMirrored);
+      } catch (e) {
+        console.error('Skeleton render error:', e);
+      }
     }
     if (state.showAngles) {
-      drawAngleAnnotations(ctx, width, height, landmarks, riskData, activeVideo, isMirrored);
+      try {
+        drawAngleAnnotations(ctx, width, height, landmarks, riskData, activeVideo, isMirrored);
+      } catch (e) {
+        console.warn('Angles render note:', e);
+      }
     }
 
     // 6. Update DOM Telemetry & Gauges
