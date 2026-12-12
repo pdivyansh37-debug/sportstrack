@@ -5,15 +5,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-base: #090b0f;
-  --bg-surface: #11141b;
-  --bg-card: #151922;
-  --bg-card-hover: #1b202b;
-  --border-subtle: #232936;
-  --border-glow: rgba(0, 229, 255, 0.45);
+  --bg-base: #080a0f;
+  --bg-surface: #0c1017;
+  --bg-card: #111620;
+  --bg-card-hover: #161d29;
+  --border-subtle: #1f2735;
+  --border-glow: rgba(0, 212, 255, 0.45);
   
-  --cyan-primary: #00e5ff;
-  --cyan-glow: rgba(0, 229, 255, 0.28);
+  --cyan-primary: #00d4ff;
+  --cyan-glow: rgba(0, 212, 255, 0.22);
   --emerald-safe: #22c55e;
   --amber-warn: #f59e0b;
   --orange-high: #f97316;
@@ -22,20 +22,20 @@
   --purple-accent: #38bdf8;
 
   --text-main: #f3f4f6;
-  --text-muted: #9ca3af;
-  --text-dim: #6b7280;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
 
   --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
   --radius-full: 9999px;
 
-  --shadow-card: 0 8px 24px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-subtle);
-  --shadow-glow: 0 0 18px rgba(0, 229, 255, 0.15);
+  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-subtle);
+  --shadow-glow: 0 0 12px rgba(0, 212, 255, 0.14);
 }
 
 * {
@@ -93,9 +93,8 @@ header.app-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.9rem 2rem;
-  background: rgba(12, 18, 32, 0.88);
-  backdrop-filter: blur(16px);
+  padding: 0.65rem 1.5rem;
+  background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   position: sticky;
   top: 0;
@@ -146,27 +145,27 @@ header.app-header {
 /* Mode Selector Tabs */
 .mode-nav {
   display: flex;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 4px;
-  border-radius: var(--radius-full);
+  background: var(--bg-base);
+  padding: 3px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
-  gap: 4px;
+  gap: 3px;
 }
 
 .mode-button {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 18px;
-  font-family: var(--font-display);
-  font-size: 0.88rem;
+  gap: 6px;
+  padding: 6px 14px;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s ease;
 }
 
 .mode-button:hover {
@@ -985,7 +984,8 @@ main.app-main {
 }
 
 .card-stat {
-  font-family: var(--font-display);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 1.38rem;
   font-weight: 700;
   color: var(--text-main);
