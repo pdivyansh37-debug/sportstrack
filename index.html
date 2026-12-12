@@ -165,7 +165,19 @@
         <video id="videoUploadPlayer" playsinline loop muted style="display: none;"></video>
         <canvas id="backgroundCanvas"></canvas>
         <canvas id="overlay"></canvas>
+        <div id="twin3dContainer" class="twin3d-container"></div>
         <canvas id="annotationCanvas"></canvas>
+
+        <!-- Interactive 3D Camera Orbit & Angle Presets HUD -->
+        <div id="twin3dCameraBar" class="twin3d-camera-bar">
+          <span class="twin3d-hint">3D WEBGL • DRAG TO ORBIT 360° • SCROLL ZOOM</span>
+          <div class="twin3d-preset-group">
+            <button type="button" class="twin3d-preset-btn active" data-cam-preset="iso">3D Iso</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="front">Front FPPA</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="side">Sagittal Side</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="top">Top Pelvic</button>
+          </div>
+        </div>
 
         <!-- Side-by-Side Synced Video Compare Stage -->
         <div id="compareStage" class="compare-stage" style="display: none;">
@@ -308,6 +320,7 @@
       <!-- Viewport Layer Controls Toolbar -->
       <div class="viewport-toolbar">
         <div class="layer-toggles">
+          <button id="toggle3DStageBtn" class="toggle-chip active" title="Toggle interactive Three.js 3D anatomical mannequin stage">3D Model Stage</button>
           <button id="recordClipBtn" class="toggle-chip record-chip" title="Record composite video with live skeleton & angle overlays">REC Video</button>
           <button id="toggleDigitalTwin" class="toggle-chip" title="Hide raw video & render Digital Twin motion rig with joint trails">Digital Twin</button>
           <button id="toggleSilhouette" class="toggle-chip active">Silhouette</button>

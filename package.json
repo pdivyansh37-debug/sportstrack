@@ -17,6 +17,7 @@
     "postcss": "^8.5.26",
     "rolldown": "^1.2.6",
     "source-map-js": "^1.2.1",
+    "three": "^0.187.0",
     "tinyglobby": "^0.2.17"
   },
   "scripts": {

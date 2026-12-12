@@ -29,6 +29,7 @@ import { ReportGenerator } from './reportGenerator.js';
 import { AlertManager } from './alertManager.js';
 import { AuthManager } from './auth.js';
 import { classifyGymExercise, GYM_DATASET_STATS } from './gymModel.js';
+import { BiomechTwin3D } from './twin3d.js';
 import { SupabaseClient } from './supabaseClient.js';
 
 // Landmark Temporal Smoother for High-Accuracy Pose Tracking
@@ -63,6 +64,7 @@ const state = {
   showAngles: true,
   showGrid: true,
   digitalTwinMode: false,
+  stage3DMode: true,
   isCalibrated: false,
   isCalibrating: false,
   calibrationCount: 0,
@@ -107,6 +109,7 @@ const jumpTracker = new JumpKinematicsTracker();
 const velocityTracker = new JointVelocityTracker();
 const syntheticGenerator = new SyntheticPoseGenerator();
 const jointTrails = { leftKnee: [], rightKnee: [], pelvis: [] };
+let twin3d = null;
 
 // DOM Elements
 const elements = {
@@ -212,6 +215,9 @@ const elements = {
   compareInputB: document.getElementById('compareInputB'),
   recordClipBtn: document.getElementById('recordClipBtn'),
   toggleDigitalTwinBtn: document.getElementById('toggleDigitalTwin'),
+  toggle3DStageBtn: document.getElementById('toggle3DStageBtn'),
+  twin3dContainer: document.getElementById('twin3dContainer'),
+  twin3dCameraBar: document.getElementById('twin3dCameraBar'),
   annotateBtns: document.querySelectorAll('.annotate-btn[data-tool]'),
   undoAnnotateBtn: document.getElementById('undoAnnotateBtn'),
   clearAnnotateBtn: document.getElementById('clearAnnotateBtn'),
@@ -847,9 +853,53 @@ function setupEventListeners() {
   setupStudioNavigation();
   setupSettingsControls();
 
+  if (elements.twin3dContainer && !twin3d) {
+    try {
+      twin3d = new BiomechTwin3D(elements.twin3dContainer);
+    } catch (err) {
+      console.warn('3D WebGL stage unavailable, falling back to 2D canvas:', err);
+      state.stage3DMode = false;
+    }
+  }
+
+  const sync3DStageVisibility = () => {
+    const show3D = state.stage3DMode && state.videoSource !== 'compare';
+    if (elements.twin3dContainer) {
+      elements.twin3dContainer.style.display = show3D ? 'block' : 'none';
+      if (show3D) twin3d?.resize();
+    }
+    if (elements.twin3dCameraBar) {
+      elements.twin3dCameraBar.style.display = show3D ? 'flex' : 'none';
+    }
+    if (elements.toggle3DStageBtn) {
+      elements.toggle3DStageBtn.classList.toggle('active', state.stage3DMode);
+    }
+  };
+  window.__sync3DStageVisibility = sync3DStageVisibility;
+  sync3DStageVisibility();
+
+  if (elements.toggle3DStageBtn) {
+    elements.toggle3DStageBtn.addEventListener('click', () => {
+      state.stage3DMode = !state.stage3DMode;
+      sync3DStageVisibility();
+      voiceCoach.speak(state.stage3DMode ? '3D anatomical model stage active' : '2D video overlay stage active');
+    });
+  }
+
+  document.querySelectorAll('.twin3d-preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.twin3d-preset-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      twin3d?.setCameraPreset(btn.dataset.camPreset || 'iso');
+    });
+  });
+
   if (elements.toggleDigitalTwinBtn) {
     elements.toggleDigitalTwinBtn.addEventListener('click', () => {
       state.digitalTwinMode = !state.digitalTwinMode;
+      if (state.digitalTwinMode) {
+        state.stage3DMode = true;
+      }
       elements.toggleDigitalTwinBtn.classList.toggle('active', state.digitalTwinMode);
       if (elements.webcam) {
         elements.webcam.style.opacity = state.digitalTwinMode ? '0' : '1';
@@ -863,6 +913,7 @@ function setupEventListeners() {
       if (elements.offCamPrivacyBar) {
         elements.offCamPrivacyBar.style.display = state.digitalTwinMode ? 'flex' : 'none';
       }
+      sync3DStageVisibility();
       voiceCoach.speak(state.digitalTwinMode ? 'Digital Twin mode active' : 'Video overlay mode active');
     });
   }
@@ -2097,6 +2148,13 @@ async function switchVideoSource(source) {
 
   landmarkSmoother.reset();
 
+  if (source === 'camera' || source === 'upload') {
+    if (!state.digitalTwinMode) state.stage3DMode = false;
+  } else if (source === 'demo') {
+    state.stage3DMode = true;
+  }
+  window.__sync3DStageVisibility?.();
+
   if (source === 'camera') {
     startWebcam();
   } else if (source === 'upload') {
@@ -2691,7 +2749,11 @@ function onPoseResults(results) {
       voiceCoach.speak(incident.feedback, true);
     }
 
-    // 5. Render Skeleton & Visuals with Exact Geometric Mapping
+    // 5. Update Interactive 3D WebGL Digital Twin + Render 2D Canvas Overlays
+    if (twin3d && state.stage3DMode && state.videoSource !== 'compare') {
+      twin3d.updatePose(landmarks, riskData);
+    }
+
     if (state.showGrid) {
       try {
         drawCenterAlignmentGrid(ctx, width, height, landmarks, activeVideo, isMirrored);
