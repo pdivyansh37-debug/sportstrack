@@ -150,10 +150,10 @@
         <!-- Floating HUD Overlays -->
         <div class="video-hud-overlay">
           <div class="hud-pill">
-            <span>⚡ Tracking: 33 Keypoints</span>
+            <span>33-Point Pose</span>
           </div>
           <div id="demoBadge" class="hud-pill demo-pill">
-            <span>Interactive Simulator Mode</span>
+            <span>Simulator</span>
           </div>
           <div class="hud-pill">
             <span id="fpsCounter">60 FPS</span>
@@ -257,19 +257,19 @@
       <!-- Viewport Layer Controls Toolbar -->
       <div class="viewport-toolbar">
         <div class="layer-toggles">
-          <button id="toggleDigitalTwin" class="toggle-chip" title="Hide raw video & render Digital Twin 3D-style motion rig with joint trails">🧬 Digital Twin</button>
-          <button id="toggleSilhouette" class="toggle-chip active">🎯 Silhouette</button>
-          <button id="toggleSkeleton" class="toggle-chip active">🦴 Skeleton</button>
-          <button id="toggleAngles" class="toggle-chip active">📐 Angles</button>
-          <button id="toggleGrid" class="toggle-chip active">🌐 Axis</button>
+          <button id="toggleDigitalTwin" class="toggle-chip" title="Hide raw video & render Digital Twin motion rig with joint trails">Digital Twin</button>
+          <button id="toggleSilhouette" class="toggle-chip active">Silhouette</button>
+          <button id="toggleSkeleton" class="toggle-chip active">Skeleton</button>
+          <button id="toggleAngles" class="toggle-chip active">Angles</button>
+          <button id="toggleGrid" class="toggle-chip active">Axis</button>
         </div>
         <div class="annotate-toolbar" title="Interactive Coach Drawing Tools">
-          <button class="annotate-btn active" data-tool="none">🖱️ View</button>
-          <button class="annotate-btn" data-tool="line">📏 Line</button>
-          <button class="annotate-btn" data-tool="angle">📐 Protractor</button>
-          <button class="annotate-btn" data-tool="pen">✏️ Draw</button>
-          <button id="undoAnnotateBtn" class="annotate-btn">↩️ Undo</button>
-          <button id="clearAnnotateBtn" class="annotate-btn">🗑️ Clear</button>
+          <button class="annotate-btn active" data-tool="none">View</button>
+          <button class="annotate-btn" data-tool="line">Line</button>
+          <button class="annotate-btn" data-tool="angle">Protractor</button>
+          <button class="annotate-btn" data-tool="pen">Draw</button>
+          <button id="undoAnnotateBtn" class="annotate-btn">Undo</button>
+          <button id="clearAnnotateBtn" class="annotate-btn">Clear</button>
         </div>
       </div>
     </section>
@@ -301,9 +301,9 @@
 
           <div class="gauge-meter-value">
             <div id="gaugeNum" class="gauge-num">0%</div>
-            <div id="gaugeStatusBadge" class="gauge-status-badge">Low Risk</div>
           </div>
         </div>
+        <div id="gaugeStatusBadge" class="gauge-status-badge">Low Risk</div>
       </div>
 
       <!-- Live Coaching Directive Banner -->

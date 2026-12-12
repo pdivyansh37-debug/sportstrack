@@ -551,9 +551,9 @@ main.app-main {
 }
 
 .hud-pill.demo-pill {
-  background: rgba(99, 102, 241, 0.85);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(17, 20, 27, 0.88);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
 }
 
 #framingPill {
@@ -878,13 +878,7 @@ main.app-main {
 }
 
 .gauge-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--emerald-safe), var(--amber-warn), var(--rose-danger));
+  display: none;
 }
 
 .gauge-title {
@@ -913,10 +907,11 @@ main.app-main {
 
 .gauge-meter-value {
   position: absolute;
-  bottom: 0;
+  bottom: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  pointer-events: none;
 }
 
 .gauge-num {

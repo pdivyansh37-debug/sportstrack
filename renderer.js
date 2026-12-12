@@ -82,89 +82,62 @@ export function drawBodySilhouetteStencil(c, w, h, isAligned) {
   c.stroke();
 
   c.setLineDash([]);
-  c.fillStyle = isAligned ? 'rgba(16, 185, 129, 0.18)' : 'rgba(12, 18, 32, 0.75)';
-  c.strokeStyle = isAligned ? '#10b981' : 'rgba(255, 255, 255, 0.15)';
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.roundRect(centerX - 120, 16, 240, 28, 8);
-  c.fill();
-  c.stroke();
-
-  c.fillStyle = isAligned ? '#10b981' : '#cbd5e1';
-  c.font = 'bold 11px Inter, sans-serif';
-  c.textAlign = 'center';
-  c.fillText(isAligned ? '🎯 BODY LOCKED IN TARGET' : '📐 ALIGN BODY TO SILHOUETTE', centerX, 34);
-
   c.restore();
 }
 
 export function drawCyberBackdrop(c, w, h) {
   c.save();
 
-  // 1. Deep Cyber Laboratory Gradient
-  const grad = c.createRadialGradient(w / 2, h * 0.45, 50, w / 2, h * 0.5, w * 0.85);
-  grad.addColorStop(0, '#111e38');
-  grad.addColorStop(0.45, '#0a1224');
-  grad.addColorStop(0.85, '#050914');
-  grad.addColorStop(1, '#02040a');
+  // 1. Clean Matte Studio Lab Background
+  const grad = c.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#0b0e14');
+  grad.addColorStop(0.75, '#0e131c');
+  grad.addColorStop(1, '#080a0f');
   c.fillStyle = grad;
   c.fillRect(0, 0, w, h);
 
-  const horizonY = h * 0.76;
+  const horizonY = h * 0.78;
 
-  // 2. Glowing Perspective Floor Grid Lines
-  c.strokeStyle = 'rgba(6, 182, 212, 0.22)';
-  c.lineWidth = 1.4;
-  for (let x = -w * 0.6; x <= w * 1.6; x += 55) {
+  // 2. Subtle Perspective Floor Measurement Grid
+  c.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+  c.lineWidth = 1;
+  for (let x = -w * 0.5; x <= w * 1.5; x += 64) {
     c.beginPath();
     c.moveTo(w / 2, horizonY * 0.94);
     c.lineTo(x, h);
     c.stroke();
   }
 
-  // 3. Horizontal Floor Distance Rings
-  for (let y = horizonY; y <= h; y += (h - horizonY) / 5) {
-    c.strokeStyle = 'rgba(6, 182, 212, 0.20)';
-    c.lineWidth = 1.2;
+  for (let y = horizonY; y <= h; y += (h - horizonY) / 4) {
+    c.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    c.lineWidth = 1;
     c.beginPath();
     c.moveTo(0, y);
     c.lineTo(w, y);
     c.stroke();
   }
 
-  // 4. Illuminated Biomechanical Force Platform on Floor
+  // 3. Minimal Force-Plate Target Zone
   const platCenterY = h * 0.87;
-  const platRadiusX = w * 0.32;
-  const platRadiusY = h * 0.09;
+  const platRadiusX = w * 0.28;
+  const platRadiusY = h * 0.075;
 
-  // Outer Glowing Ring
-  c.strokeStyle = 'rgba(6, 182, 212, 0.65)';
-  c.lineWidth = 2.0;
+  c.strokeStyle = isAlignedColor();
+  c.lineWidth = 1.5;
   c.beginPath();
   c.ellipse(w / 2, platCenterY, platRadiusX, platRadiusY, 0, 0, 2 * Math.PI);
   c.stroke();
 
-  // Inner Target Ring
-  c.strokeStyle = 'rgba(99, 102, 241, 0.55)';
-  c.lineWidth = 1.5;
+  c.fillStyle = 'rgba(0, 229, 255, 0.45)';
   c.beginPath();
-  c.ellipse(w / 2, platCenterY, platRadiusX * 0.6, platRadiusY * 0.6, 0, 0, 2 * Math.PI);
-  c.stroke();
-
-  // Center Bullseye Target Marker
-  c.fillStyle = 'rgba(6, 182, 212, 0.7)';
-  c.beginPath();
-  c.ellipse(w / 2, platCenterY, 6, 2.5, 0, 0, 2 * Math.PI);
+  c.ellipse(w / 2, platCenterY, 4, 2, 0, 0, 2 * Math.PI);
   c.fill();
 
-  // 5. Subtle Watermark Badge
-  c.fillStyle = 'rgba(6, 182, 212, 0.75)';
-  c.font = '600 11px Outfit, sans-serif';
-  c.textAlign = 'right';
-  c.fillText('⚡ BIOMECHANICAL MOTION LAB • SIMULATOR ACTIVE', w - 16, 24);
-  c.textAlign = 'left';
-
   c.restore();
+}
+
+function isAlignedColor() {
+  return 'rgba(0, 229, 255, 0.28)';
 }
 
 export function drawCenterAlignmentGrid(c, w, h, lm, videoElem, isMirrored) {
