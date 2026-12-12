@@ -6,10 +6,10 @@
   <title>ACL‑Shield & AdaptiFit • AI Sports Biomechanics & Inclusive Coach</title>
   <meta name="description" content="Real-time AI knee valgus and ACL injury risk screener with multi-sport biomechanics, inclusive adaptive fitness coaching, and instant incident alert dispatch." />
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts: Pro Sports-Lab Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- MediaPipe Pose Dependencies (Pinned Stable CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.4.1675466862/camera_utils.js" crossorigin="anonymous"></script>
@@ -116,6 +116,7 @@
       <button id="sourceDemoBtn" class="source-btn active">⚡ Demo Simulation</button>
       <button id="sourceCameraBtn" class="source-btn">📹 Live Webcam</button>
       <button id="sourceUploadBtn" class="source-btn">📁 Upload Video</button>
+      <button id="sourceCompareBtn" class="source-btn">⚖️ Video Compare</button>
       <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
       <button id="toggleFlawBtn" class="source-btn" style="border-color: var(--amber-warn); color: var(--amber-warn);">✨ Perfect Form: ON</button>
       <button id="mirrorToggleBtn" class="source-btn" style="display: none; border-color: var(--cyan-primary); color: var(--cyan-primary);">🪞 Mirrored: ON</button>
@@ -156,11 +157,28 @@
           </div>
         </div>
 
-        <!-- Video Feeds -->
+        <!-- Video Feeds & Canvases -->
         <video id="webcam" autoplay playsinline muted style="display: none;"></video>
         <video id="videoUploadPlayer" playsinline loop muted style="display: none;"></video>
-        <canvas id="backgroundCanvas" style="position: absolute; top: 0; left: 0; z-index: -1;"></canvas>
-        <canvas id="overlay" style="position: relative; z-index: 1;"></canvas>
+        <canvas id="backgroundCanvas"></canvas>
+        <canvas id="overlay"></canvas>
+        <canvas id="annotationCanvas"></canvas>
+
+        <!-- Side-by-Side Synced Video Compare Stage -->
+        <div id="compareStage" class="compare-stage" style="display: none;">
+          <div class="compare-pane">
+            <span class="compare-pane-tag">CLIP A • BASELINE</span>
+            <video id="compareVideoA" playsinline loop muted></video>
+            <button id="loadCompareABtn" class="compare-upload-btn">📁 Load Clip A</button>
+            <input type="file" id="compareInputA" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
+          </div>
+          <div class="compare-pane">
+            <span class="compare-pane-tag">CLIP B • CURRENT</span>
+            <video id="compareVideoB" playsinline loop muted></video>
+            <button id="loadCompareBBtn" class="compare-upload-btn">📁 Load Clip B</button>
+            <input type="file" id="compareInputB" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
+          </div>
+        </div>
       </div>
 
       <!-- Video Scrubber & Slow-Mo Controls Bar -->
@@ -184,16 +202,68 @@
         </div>
       </div>
 
+      <!-- Pro & Long-Range Camera Controls Bar (Visible in Live Camera Mode) -->
+      <div id="proCameraBar" class="video-scrubber-bar pro-camera-bar" style="display: none;">
+        <div class="pro-camera-row">
+          <div class="pro-cam-field">
+            <label for="cameraDeviceSelect">📷 Camera:</label>
+            <select id="cameraDeviceSelect" class="custom-select pro-cam-select">
+              <option value="">Default Camera</option>
+            </select>
+            <button id="flipCameraBtn" class="btn-icon pro-cam-btn" title="Switch Front / Rear Camera">🔄 Flip</button>
+          </div>
+
+          <div class="pro-cam-field">
+            <label for="cameraQualitySelect">🎞️ Quality:</label>
+            <select id="cameraQualitySelect" class="custom-select pro-cam-select">
+              <option value="720p60">720p • 60 FPS (Balanced)</option>
+              <option value="1080p60" selected>1080p • 60 FPS (Field HD)</option>
+              <option value="4k30">4K • 30 FPS (Long-Range)</option>
+            </select>
+          </div>
+
+          <div class="pro-cam-field">
+            <label for="lightingModeSelect">☀️ Lighting:</label>
+            <select id="lightingModeSelect" class="custom-select pro-cam-select">
+              <option value="auto">Auto Exposure</option>
+              <option value="indoor">Indoor Gym</option>
+              <option value="outdoor">Outdoor Sun</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pro-camera-row">
+          <div class="pro-cam-field pro-cam-zoom-field">
+            <label for="cameraZoomSlider">🔭 Zoom / ROI:</label>
+            <input type="range" id="cameraZoomSlider" min="1" max="3" step="0.1" value="1" />
+            <span id="cameraZoomValue" class="pro-cam-zoom-val">1.0x</span>
+          </div>
+
+          <div class="pro-cam-actions">
+            <button id="longRangeToggleBtn" class="toggle-chip" title="Enables Heavy Pose Model (Complexity 2) & Long-Distance Framing (10-15m)">
+              📡 Long-Range Mode: OFF
+            </button>
+            <span id="cameraStatusBadge" class="pro-cam-status">Ready</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Viewport Layer Controls Toolbar -->
       <div class="viewport-toolbar">
         <div class="layer-toggles">
-          <button id="toggleSilhouette" class="toggle-chip active">🎯 Silhouette Stencil</button>
-          <button id="toggleSkeleton" class="toggle-chip active">🦴 Skeleton & Points</button>
-          <button id="toggleAngles" class="toggle-chip active">📐 Angle Badges</button>
-          <button id="toggleGrid" class="toggle-chip active">🌐 Center-of-Mass</button>
+          <button id="toggleDigitalTwin" class="toggle-chip" title="Hide raw video & render Digital Twin 3D-style motion rig with joint trails">🧬 Digital Twin</button>
+          <button id="toggleSilhouette" class="toggle-chip active">🎯 Silhouette</button>
+          <button id="toggleSkeleton" class="toggle-chip active">🦴 Skeleton</button>
+          <button id="toggleAngles" class="toggle-chip active">📐 Angles</button>
+          <button id="toggleGrid" class="toggle-chip active">🌐 Axis</button>
         </div>
-        <div style="font-size: 0.75rem; color: var(--text-dim);">
-          MediaPipe Pose WebGL • Sub-10ms Latency
+        <div class="annotate-toolbar" title="Interactive Coach Drawing Tools">
+          <button class="annotate-btn active" data-tool="none">🖱️ View</button>
+          <button class="annotate-btn" data-tool="line">📏 Line</button>
+          <button class="annotate-btn" data-tool="angle">📐 Protractor</button>
+          <button class="annotate-btn" data-tool="pen">✏️ Draw</button>
+          <button id="undoAnnotateBtn" class="annotate-btn">↩️ Undo</button>
+          <button id="clearAnnotateBtn" class="annotate-btn">🗑️ Clear</button>
         </div>
       </div>
     </section>

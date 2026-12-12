@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { calculateAngle, calculateKneeFlexion, calculateTrunkLean, calculateAsymmetry } from './kinematics.js';
-import { POSE_LANDMARKS } from './kinematics.js';
+import {
+  calculateAngle,
+  calculateKneeFlexion,
+  calculateTrunkLean,
+  calculateAsymmetry,
+  evaluateBodyFraming,
+  evaluateACLRisk,
+  calculateSegmentRotation3D,
+  JointVelocityTracker,
+  LandmarkSmoother,
+  POSE_LANDMARKS
+} from './kinematics.js';
 
 describe('kinematics math functions', () => {
   it('calculateAngle should compute the correct angle between 3 points', () => {
@@ -51,4 +61,92 @@ describe('kinematics math functions', () => {
     // diff = 2, max = 10 -> (2/10)*100 = 20
     expect(asymmetry).toBe(20);
   });
+
+  it('evaluateBodyFraming should return PERFECT for well-aligned landmarks', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.6, y: 0.3, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.4, y: 0.3, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.56, y: 0.72, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.44, y: 0.72, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.57, y: 0.88, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.43, y: 0.88, z: 0, visibility: 0.99 };
+
+    const framing = evaluateBodyFraming(landmarks);
+    expect(framing.state).toBe('PERFECT');
+  });
+
+  it('evaluateBodyFraming should return NO_BODY when landmarks are missing', () => {
+    const framing = evaluateBodyFraming(null);
+    expect(framing.state).toBe('NO_BODY');
+  });
+
+  it('evaluateBodyFraming should return TOO_CLOSE when shoulders span too wide', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.9, y: 0.3, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.1, y: 0.3, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.6, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.4, y: 0.55, z: 0, visibility: 0.99 };
+
+    const framing = evaluateBodyFraming(landmarks);
+    expect(framing.state).toBe('TOO_CLOSE');
+  });
+
+  it('evaluateBodyFraming should allow distant athletes when longRange is enabled', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.525, y: 0.35, z: 0, visibility: 0.9 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.475, y: 0.35, z: 0, visibility: 0.9 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.52, y: 0.52, z: 0, visibility: 0.9 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.48, y: 0.52, z: 0, visibility: 0.9 };
+    landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.52, y: 0.68, z: 0, visibility: 0.3 };
+    landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.48, y: 0.68, z: 0, visibility: 0.3 };
+    landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.52, y: 0.82, z: 0, visibility: 0.25 };
+    landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.48, y: 0.82, z: 0, visibility: 0.25 };
+
+    expect(evaluateBodyFraming(landmarks).state).toBe('TOO_FAR');
+    expect(evaluateBodyFraming(landmarks, 800, 450, { longRange: true }).state).toBe('PERFECT');
+  });
+
+  it('LandmarkSmoother should hold previous coordinates when landmark visibility drops below 0.35', () => {
+    const smoother = new LandmarkSmoother(0.4);
+    const frame1 = [{ x: 0.5, y: 0.5, z: 0, visibility: 0.95 }];
+    smoother.smooth(frame1);
+
+    // Occluded/glitch frame jumps to (0.95, 0.05) with visibility 0.1
+    const frame2 = [{ x: 0.95, y: 0.05, z: 0, visibility: 0.1 }];
+    const out = smoother.smooth(frame2);
+
+    expect(out[0].x).toBeCloseTo(0.5, 2);
+    expect(out[0].y).toBeCloseTo(0.5, 2);
+  });
+
+  it('evaluateACLRisk should ignore valgus penalties on occluded lower-body landmarks', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.95 }));
+    // Left knee appears severely caved in, but visibility is 0.1 (occluded)
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.5, z: 0, visibility: 0.95 };
+    landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.45, y: 0.7, z: 0, visibility: 0.1 };
+    landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.56, y: 0.9, z: 0, visibility: 0.1 };
+
+    const risk = evaluateACLRisk(landmarks, 'squat', 'basketball');
+    expect(risk.collapseLeft).toBe(0);
+    expect(risk.valgusLeft).toBe(180);
+  });
+
+  it('calculateSegmentRotation3D should compute 3D axial yaw rotation in degrees', () => {
+    const leftHip = { x: -0.15, y: 0, z: 0.15 };
+    const rightHip = { x: 0.15, y: 0, z: -0.15 };
+    // dx = -0.3, dz = 0.3 -> atan2(0.3, 0.3) = 45 degrees
+    expect(calculateSegmentRotation3D(leftHip, rightHip)).toBeCloseTo(45, 0);
+  });
+
+  it('JointVelocityTracker should compute angular velocity in deg/s', () => {
+    const tracker = new JointVelocityTracker();
+    tracker.update(170, 1000);
+    const res = tracker.update(120, 1500);
+    // 50 degrees over 0.5s = 100 deg/s
+    expect(res.currentVelocity).toBe(100);
+    expect(res.peakVelocity).toBe(100);
+  });
 });
+

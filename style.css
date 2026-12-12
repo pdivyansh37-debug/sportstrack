@@ -1,40 +1,41 @@
 /* ==========================================================================
-   ACL-Shield & AdaptiFit - Sports Biomechanics & Inclusive Coach Stylesheet
+   ACL-Shield & AdaptiFit - Pro Sports Biomechanics Studio Stylesheet
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-base: #060911;
-  --bg-surface: #0c1220;
-  --bg-card: rgba(15, 23, 42, 0.75);
-  --bg-card-hover: rgba(24, 35, 60, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-glow: rgba(6, 182, 212, 0.35);
+  --bg-base: #090b0f;
+  --bg-surface: #11141b;
+  --bg-card: #151922;
+  --bg-card-hover: #1b202b;
+  --border-subtle: #232936;
+  --border-glow: rgba(0, 229, 255, 0.45);
   
-  --cyan-primary: #06b6d4;
-  --cyan-glow: rgba(6, 182, 212, 0.4);
-  --emerald-safe: #10b981;
+  --cyan-primary: #00e5ff;
+  --cyan-glow: rgba(0, 229, 255, 0.28);
+  --emerald-safe: #22c55e;
   --amber-warn: #f59e0b;
   --orange-high: #f97316;
   --rose-danger: #ef4444;
-  --indigo-accent: #6366f1;
-  --purple-accent: #8b5cf6;
+  --indigo-accent: #a3e635;
+  --purple-accent: #38bdf8;
 
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --text-main: #f3f4f6;
+  --text-muted: #9ca3af;
+  --text-dim: #6b7280;
 
-  --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --radius-full: 9999px;
 
-  --shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 1px 1px var(--border-subtle);
-  --shadow-glow: 0 0 25px rgba(6, 182, 212, 0.2);
+  --shadow-card: 0 8px 24px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-subtle);
+  --shadow-glow: 0 0 18px rgba(0, 229, 255, 0.15);
 }
 
 * {
@@ -63,11 +64,26 @@ body {
   font-family: var(--font-body);
   min-height: 100vh;
   line-height: 1.5;
-  background-image: 
-    radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.08) 0%, transparent 40%);
-  background-attachment: fixed;
+  background-image: linear-gradient(180deg, #0d1017 0%, #090b0f 100%);
   overflow-x: hidden;
+}
+
+.brand-text h1,
+.gauge-num,
+.metric-value,
+.viewport-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.metric-value,
+.gauge-num,
+#fpsCounter,
+#timeDisplay,
+.pro-cam-zoom-val,
+.pro-cam-status {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* --------------------------------------------------------------------------
@@ -474,6 +490,7 @@ main.app-main {
   object-fit: cover;
   transform: scaleX(-1);
   transition: transform 0.2s ease;
+  z-index: 1;
 }
 
 #videoUploadPlayer {
@@ -484,6 +501,7 @@ main.app-main {
   height: 100%;
   object-fit: cover;
   transform: scaleX(1);
+  z-index: 1;
 }
 
 #backgroundCanvas {
@@ -611,6 +629,170 @@ main.app-main {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
+}
+
+/* Pro & Long-Range Camera Bar */
+.pro-camera-bar {
+  gap: 10px;
+}
+
+.pro-camera-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pro-cam-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.pro-cam-select {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  max-width: 185px;
+}
+
+.pro-cam-btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.pro-cam-zoom-field {
+  flex: 1;
+  min-width: 220px;
+}
+
+.pro-cam-zoom-field input[type="range"] {
+  flex: 1;
+  accent-color: var(--cyan-primary);
+  cursor: pointer;
+}
+
+.pro-cam-zoom-val {
+  font-family: monospace;
+  font-size: 0.78rem;
+  color: var(--cyan-primary);
+  min-width: 34px;
+  text-align: right;
+}
+
+.pro-cam-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pro-cam-status {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+/* Interactive Annotation & Digital Twin Toolbar */
+.annotate-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.annotate-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.annotate-btn:hover {
+  border-color: var(--cyan-primary);
+  color: var(--text-main);
+}
+
+.annotate-btn.active {
+  background: rgba(163, 230, 53, 0.16);
+  border-color: #a3e635;
+  color: #a3e635;
+}
+
+/* Side-by-Side Video Compare Mode */
+.compare-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  background: #05070a;
+  padding: 8px;
+}
+
+.compare-pane {
+  position: relative;
+  background: #0d1017;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compare-pane video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.compare-pane-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(9, 11, 15, 0.85);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  z-index: 4;
+}
+
+.compare-upload-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(9, 11, 15, 0.88);
+  border: 1px solid var(--cyan-primary);
+  color: var(--cyan-primary);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  z-index: 4;
+}
+
+#annotationCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  pointer-events: none;
+}
+
+#annotationCanvas.drawing-active {
+  pointer-events: auto;
+  cursor: crosshair;
 }
 
 .btn-freeze:hover {

@@ -14,13 +14,15 @@ import {
   calculateTrunkLean,
   calculateAsymmetry,
   evaluateACLRisk,
+  evaluateBodyFraming,
   JumpKinematicsTracker,
+  JointVelocityTracker,
   RepetitionTracker,
   SyntheticPoseGenerator,
   LandmarkSmoother
 } from './kinematics.js';
 
-import { drawCyberBackdrop, drawBodySilhouetteStencil, drawCenterAlignmentGrid, drawBiomechanicalSkeleton, drawAngleAnnotations } from './renderer.js';
+import { drawCyberBackdrop, drawBodySilhouetteStencil, drawCenterAlignmentGrid, drawBiomechanicalSkeleton, drawAngleAnnotations, drawJointTrajectoryTrails } from './renderer.js';
 import { AthleteProfileManager } from './athleteProfile.js';
 import { VoiceCoach } from './voiceCoach.js';
 import { ReportGenerator } from './reportGenerator.js';
@@ -41,12 +43,22 @@ const state = {
   isDemoRunning: false,
   demoWithValgusFlaw: false,
   isMirrored: true,
+
+  // Pro & Long-Range Camera Settings
+  cameraDeviceId: '',
+  cameraFacingMode: 'user',
+  cameraQuality: '1080p60',
+  lightingMode: 'auto',
+  cameraZoom: 1.0,
+  longRangeMode: false,
+  hardwareZoomActive: false,
   
   // Alignment & Calibration
   showSilhouette: true,
   showSkeleton: true,
   showAngles: true,
   showGrid: true,
+  digitalTwinMode: false,
   isCalibrated: false,
   isCalibrating: false,
   calibrationCount: 0,
@@ -85,7 +97,9 @@ const voiceCoach = new VoiceCoach();
 const alertManager = new AlertManager();
 const repTracker = new RepetitionTracker('squat');
 const jumpTracker = new JumpKinematicsTracker();
+const velocityTracker = new JointVelocityTracker();
 const syntheticGenerator = new SyntheticPoseGenerator();
+const jointTrails = { leftKnee: [], rightKnee: [], pelvis: [] };
 
 // DOM Elements
 const elements = {
@@ -155,11 +169,35 @@ const elements = {
   demoBadge: document.getElementById('demoBadge'),
   sourceCameraBtn: document.getElementById('sourceCameraBtn'),
   sourceUploadBtn: document.getElementById('sourceUploadBtn'),
+  sourceCompareBtn: document.getElementById('sourceCompareBtn'),
   sourceDemoBtn: document.getElementById('sourceDemoBtn'),
+  annotationCanvas: document.getElementById('annotationCanvas'),
+  compareStage: document.getElementById('compareStage'),
+  compareVideoA: document.getElementById('compareVideoA'),
+  compareVideoB: document.getElementById('compareVideoB'),
+  loadCompareABtn: document.getElementById('loadCompareABtn'),
+  loadCompareBBtn: document.getElementById('loadCompareBBtn'),
+  compareInputA: document.getElementById('compareInputA'),
+  compareInputB: document.getElementById('compareInputB'),
+  toggleDigitalTwinBtn: document.getElementById('toggleDigitalTwin'),
+  annotateBtns: document.querySelectorAll('.annotate-btn[data-tool]'),
+  undoAnnotateBtn: document.getElementById('undoAnnotateBtn'),
+  clearAnnotateBtn: document.getElementById('clearAnnotateBtn'),
   toggleFlawBtn: document.getElementById('toggleFlawBtn'),
   mirrorToggleBtn: document.getElementById('mirrorToggleBtn'),
   calibrateBtn: document.getElementById('calibrateBtn'),
   framingPill: document.getElementById('framingPill'),
+
+  // Pro & Long-Range Camera Controls
+  proCameraBar: document.getElementById('proCameraBar'),
+  cameraDeviceSelect: document.getElementById('cameraDeviceSelect'),
+  flipCameraBtn: document.getElementById('flipCameraBtn'),
+  cameraQualitySelect: document.getElementById('cameraQualitySelect'),
+  lightingModeSelect: document.getElementById('lightingModeSelect'),
+  cameraZoomSlider: document.getElementById('cameraZoomSlider'),
+  cameraZoomValue: document.getElementById('cameraZoomValue'),
+  longRangeToggleBtn: document.getElementById('longRangeToggleBtn'),
+  cameraStatusBadge: document.getElementById('cameraStatusBadge'),
   
   videoScrubberBar: document.getElementById('videoScrubberBar'),
   videoTimeline: document.getElementById('videoTimeline'),
@@ -252,33 +290,61 @@ let cameraInstance = null;
 let demoAnimationFrameId = null;
 let telemetryChart = null;
 
+let isInitializingPose = false;
+
 /**
- * Initializes MediaPipe Pose Detector
+ * Initializes MediaPipe Pose Detector asynchronously with CDN loading check
  */
-function initMediaPipePose() {
-  try {
-    if (window.Pose) {
-      if (!poseDetector) {
-        poseDetector = new window.Pose({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
-        });
-        poseDetector.setOptions({
-          modelComplexity: 1,
-          smoothLandmarks: true,
-          enableSegmentation: false,
-          smoothSegmentation: false,
-          minDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5
-        });
-        poseDetector.onResults(onPoseResults);
-        console.log('✅ MediaPipe Pose initialized with pinned stable CDN');
-      }
-    } else {
-      console.warn('MediaPipe Pose CDN not yet loaded on window, will auto-initialize upon stream start.');
+async function ensurePoseDetector() {
+  if (poseDetector) return poseDetector;
+  if (isInitializingPose) {
+    while (isInitializingPose) {
+      await new Promise(r => setTimeout(r, 50));
     }
-  } catch (err) {
-    console.error('MediaPipe initialization note:', err);
+    return poseDetector;
   }
+
+  isInitializingPose = true;
+  try {
+    let retries = 35;
+    while (!window.Pose && retries > 0) {
+      await new Promise(r => setTimeout(r, 100));
+      retries--;
+    }
+
+    if (!window.Pose) {
+      throw new Error('MediaPipe Pose script is loading from CDN. Please wait a moment or check internet connection.');
+    }
+
+    if (!poseDetector) {
+      poseDetector = new window.Pose({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
+      });
+
+      poseDetector.setOptions({
+        modelComplexity: state.longRangeMode ? 2 : 1,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        smoothSegmentation: false,
+        minDetectionConfidence: state.longRangeMode ? 0.4 : 0.5,
+        minTrackingConfidence: state.longRangeMode ? 0.4 : 0.5
+      });
+
+      poseDetector.onResults(onPoseResults);
+      await poseDetector.initialize();
+      console.log('✅ MediaPipe Pose initialized and warmed up');
+    }
+    return poseDetector;
+  } catch (err) {
+    console.error('MediaPipe initialization exception:', err);
+    throw err;
+  } finally {
+    isInitializingPose = false;
+  }
+}
+
+function initMediaPipePose() {
+  ensurePoseDetector().catch(e => console.warn('Pose detector pre-init notice:', e.message));
 }
 
 /**
@@ -592,14 +658,27 @@ function handleAuthLogin(user) {
   voiceCoach.speak(`Welcome to Movement Lab, ${firstName}`);
 }
 
+let cameraStreamActive = false;
+let isProcessingCameraFrame = false;
+let currentUploadObjectUrl = null;
+let lastPoseTimestamp = 0;
+
 function stopAllStreams() {
+  cameraStreamActive = false;
+  isProcessingCameraFrame = false;
+
   if (cameraInstance) {
     try { cameraInstance.stop(); } catch (e) {}
     cameraInstance = null;
   }
   if (elements.webcam && elements.webcam.srcObject) {
-    try { elements.webcam.srcObject.getTracks().forEach(track => track.stop()); } catch (e) {}
+    try {
+      elements.webcam.srcObject.getTracks().forEach(track => track.stop());
+    } catch (e) {}
     elements.webcam.srcObject = null;
+  }
+  if (elements.videoUploadPlayer && !elements.videoUploadPlayer.paused) {
+    try { elements.videoUploadPlayer.pause(); } catch (e) {}
   }
   if (demoAnimationFrameId) {
     cancelAnimationFrame(demoAnimationFrameId);
@@ -669,6 +748,9 @@ function setupEventListeners() {
 
   elements.sourceCameraBtn.addEventListener('click', () => switchVideoSource('camera'));
   elements.sourceUploadBtn.addEventListener('click', () => elements.videoFileInput.click());
+  if (elements.sourceCompareBtn) {
+    elements.sourceCompareBtn.addEventListener('click', () => switchVideoSource('compare'));
+  }
   elements.sourceDemoBtn.addEventListener('click', () => switchVideoSource('demo'));
 
   elements.videoFileInput.addEventListener('change', handleFileUpload);
@@ -685,7 +767,7 @@ function setupEventListeners() {
   if (elements.mirrorToggleBtn) {
     elements.mirrorToggleBtn.addEventListener('click', () => {
       state.isMirrored = !state.isMirrored;
-      elements.webcam.style.transform = state.isMirrored ? 'scaleX(-1)' : 'scaleX(1)';
+      updateWebcamTransform();
       elements.mirrorToggleBtn.classList.toggle('active', state.isMirrored);
       elements.mirrorToggleBtn.textContent = state.isMirrored ? '🪞 Mirrored: ON' : '🪞 Mirrored: OFF';
     });
@@ -695,8 +777,25 @@ function setupEventListeners() {
     elements.calibrateBtn.addEventListener('click', triggerAutoCalibration);
   }
 
+  setupProCameraControls();
   setupScrubberControls();
+  setupCompareControls();
+  setupAnnotationTools();
   setupSettingsControls();
+
+  if (elements.toggleDigitalTwinBtn) {
+    elements.toggleDigitalTwinBtn.addEventListener('click', () => {
+      state.digitalTwinMode = !state.digitalTwinMode;
+      elements.toggleDigitalTwinBtn.classList.toggle('active', state.digitalTwinMode);
+      if (elements.webcam) {
+        elements.webcam.style.opacity = state.digitalTwinMode ? '0' : '1';
+      }
+      if (elements.videoUploadPlayer) {
+        elements.videoUploadPlayer.style.opacity = state.digitalTwinMode ? '0' : '1';
+      }
+      voiceCoach.speak(state.digitalTwinMode ? 'Digital Twin mode active' : 'Video overlay mode active');
+    });
+  }
 
   // Layer Toggles
   elements.toggleSkeletonBtn.addEventListener('click', () => {
@@ -1070,48 +1169,67 @@ function handleExcelDownload() {
  * Setup Scrubber & Slow-Mo Events
  */
 function setupScrubberControls() {
-  const vid = elements.videoUploadPlayer;
+  const getActiveVideos = () => {
+    if (state.videoSource === 'compare') {
+      return [elements.compareVideoA, elements.compareVideoB].filter(v => v && v.src);
+    }
+    return elements.videoUploadPlayer ? [elements.videoUploadPlayer] : [];
+  };
 
   if (elements.playPauseBtn) {
     elements.playPauseBtn.addEventListener('click', () => {
-      if (vid.paused) {
-        vid.play();
-        elements.playPauseBtn.textContent = '⏸️ Pause';
-      } else {
-        vid.pause();
-        elements.playPauseBtn.textContent = '▶️ Play';
-      }
+      const vids = getActiveVideos();
+      if (vids.length === 0) return;
+      const shouldPlay = vids[0].paused;
+      vids.forEach(v => (shouldPlay ? v.play().catch(() => {}) : v.pause()));
+      elements.playPauseBtn.textContent = shouldPlay ? '⏸️ Pause' : '▶️ Play';
     });
   }
 
   if (elements.videoTimeline) {
     elements.videoTimeline.addEventListener('input', (e) => {
-      if (vid.duration) {
-        vid.currentTime = (e.target.value / 100) * vid.duration;
-      }
+      const pct = parseFloat(e.target.value) / 100;
+      getActiveVideos().forEach(v => {
+        if (v.duration) v.currentTime = pct * v.duration;
+      });
     });
   }
 
-  vid.addEventListener('timeupdate', () => {
+  const updateTimelineUI = (vid) => {
     if (vid.duration && elements.videoTimeline) {
       elements.videoTimeline.value = (vid.currentTime / vid.duration) * 100;
       if (elements.timeDisplay) {
         elements.timeDisplay.textContent = `${vid.currentTime.toFixed(1)}s / ${vid.duration.toFixed(1)}s`;
       }
     }
+  };
+
+  elements.videoUploadPlayer.addEventListener('timeupdate', () => {
+    if (state.videoSource === 'upload') updateTimelineUI(elements.videoUploadPlayer);
   });
+  if (elements.compareVideoA) {
+    elements.compareVideoA.addEventListener('timeupdate', () => {
+      if (state.videoSource === 'compare') updateTimelineUI(elements.compareVideoA);
+    });
+  }
 
   if (elements.stepBackBtn) {
     elements.stepBackBtn.addEventListener('click', () => {
-      vid.pause();
-      vid.currentTime = Math.max(0, vid.currentTime - 0.04);
+      getActiveVideos().forEach(v => {
+        v.pause();
+        v.currentTime = Math.max(0, v.currentTime - 0.04);
+      });
+      if (elements.playPauseBtn) elements.playPauseBtn.textContent = '▶️ Play';
     });
   }
 
   if (elements.stepFwdBtn) {
     elements.stepFwdBtn.addEventListener('click', () => {
-      vid.pause();
-      vid.currentTime = Math.min(vid.duration, vid.currentTime + 0.04);
+      getActiveVideos().forEach(v => {
+        v.pause();
+        if (v.duration) v.currentTime = Math.min(v.duration, v.currentTime + 0.04);
+      });
+      if (elements.playPauseBtn) elements.playPauseBtn.textContent = '▶️ Play';
     });
   }
 
@@ -1120,22 +1238,191 @@ function setupScrubberControls() {
       elements.speedChips.forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       state.playbackRate = parseFloat(chip.dataset.speed || 1.0);
-      vid.playbackRate = state.playbackRate;
+      getActiveVideos().forEach(v => { v.playbackRate = state.playbackRate; });
       voiceCoach.speak(`Playback ${state.playbackRate}x`);
     });
   });
 
   if (elements.freezePeakBtn) {
     elements.freezePeakBtn.addEventListener('click', () => {
-      if (state.peakValgusTimestamp) {
-        vid.pause();
-        vid.currentTime = state.peakValgusTimestamp;
+      if (state.peakValgusTimestamp && elements.videoUploadPlayer) {
+        elements.videoUploadPlayer.pause();
+        elements.videoUploadPlayer.currentTime = state.peakValgusTimestamp;
         voiceCoach.speak('Frozen at peak knee valgus angle');
       } else {
         alert('No peak valgus event recorded yet.');
       }
     });
   }
+}
+
+function setupCompareControls() {
+  let compareUrlA = null;
+  let compareUrlB = null;
+
+  const bindCompareLoader = (btn, input, videoElem, isA) => {
+    if (!btn || !input || !videoElem) return;
+    btn.addEventListener('click', () => input.click());
+    input.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (isA && compareUrlA) URL.revokeObjectURL(compareUrlA);
+      if (!isA && compareUrlB) URL.revokeObjectURL(compareUrlB);
+      const url = URL.createObjectURL(file);
+      if (isA) compareUrlA = url;
+      else compareUrlB = url;
+      videoElem.src = url;
+      videoElem.playbackRate = state.playbackRate;
+      videoElem.play().catch(() => {});
+      if (elements.playPauseBtn) elements.playPauseBtn.textContent = '⏸️ Pause';
+    });
+  };
+
+  bindCompareLoader(elements.loadCompareABtn, elements.compareInputA, elements.compareVideoA, true);
+  bindCompareLoader(elements.loadCompareBBtn, elements.compareInputB, elements.compareVideoB, false);
+}
+
+function setupAnnotationTools() {
+  const canvas = elements.annotationCanvas;
+  if (!canvas) return;
+  const aCtx = canvas.getContext('2d');
+
+  let activeTool = 'none';
+  let annotations = [];
+  let isDrawing = false;
+  let draftShape = null;
+
+  const syncSize = () => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && (canvas.width !== rect.width || canvas.height !== rect.height)) {
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      redraw();
+    }
+  };
+
+  const redraw = () => {
+    aCtx.clearRect(0, 0, canvas.width, canvas.height);
+    const drawItem = (item) => {
+      aCtx.save();
+      aCtx.strokeStyle = item.color || '#a3e635';
+      aCtx.fillStyle = item.color || '#a3e635';
+      aCtx.lineWidth = 2.5;
+      aCtx.lineCap = 'round';
+
+      if (item.type === 'pen' && item.points.length > 1) {
+        aCtx.beginPath();
+        aCtx.moveTo(item.points[0].x, item.points[0].y);
+        for (let i = 1; i < item.points.length; i++) aCtx.lineTo(item.points[i].x, item.points[i].y);
+        aCtx.stroke();
+      } else if (item.type === 'line' && item.points.length === 2) {
+        aCtx.beginPath();
+        aCtx.moveTo(item.points[0].x, item.points[0].y);
+        aCtx.lineTo(item.points[1].x, item.points[1].y);
+        aCtx.stroke();
+      } else if (item.type === 'angle' && item.points.length >= 2) {
+        aCtx.beginPath();
+        aCtx.moveTo(item.points[0].x, item.points[0].y);
+        aCtx.lineTo(item.points[1].x, item.points[1].y);
+        if (item.points.length === 3) aCtx.lineTo(item.points[2].x, item.points[2].y);
+        aCtx.stroke();
+
+        item.points.forEach(pt => {
+          aCtx.beginPath();
+          aCtx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          aCtx.fill();
+        });
+
+        if (item.points.length === 3) {
+          const deg = calculateAngle(item.points[0], item.points[1], item.points[2]);
+          aCtx.font = 'bold 12px "JetBrains Mono", monospace';
+          aCtx.fillStyle = '#090b0f';
+          aCtx.fillRect(item.points[1].x + 8, item.points[1].y - 18, 54, 20);
+          aCtx.fillStyle = '#a3e635';
+          aCtx.fillText(`${deg}°`, item.points[1].x + 13, item.points[1].y - 4);
+        }
+      }
+      aCtx.restore();
+    };
+
+    annotations.forEach(drawItem);
+    if (draftShape) drawItem(draftShape);
+  };
+
+  const getPos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  elements.annotateBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      elements.annotateBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTool = btn.dataset.tool || 'none';
+      draftShape = null;
+      canvas.classList.toggle('drawing-active', activeTool !== 'none');
+      syncSize();
+    });
+  });
+
+  if (elements.undoAnnotateBtn) {
+    elements.undoAnnotateBtn.addEventListener('click', () => {
+      annotations.pop();
+      redraw();
+    });
+  }
+  if (elements.clearAnnotateBtn) {
+    elements.clearAnnotateBtn.addEventListener('click', () => {
+      annotations = [];
+      draftShape = null;
+      redraw();
+    });
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (activeTool === 'none') return;
+    syncSize();
+    const pos = getPos(e);
+
+    if (activeTool === 'angle') {
+      if (!draftShape || draftShape.type !== 'angle') {
+        draftShape = { type: 'angle', points: [pos], color: '#a3e635' };
+      } else {
+        draftShape.points.push(pos);
+        if (draftShape.points.length === 3) {
+          annotations.push(draftShape);
+          draftShape = null;
+        }
+      }
+      redraw();
+      return;
+    }
+
+    isDrawing = true;
+    draftShape = activeTool === 'pen'
+      ? { type: 'pen', points: [pos], color: '#00e5ff' }
+      : { type: 'line', points: [pos, pos], color: '#f59e0b' };
+    redraw();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isDrawing || !draftShape) return;
+    const pos = getPos(e);
+    if (draftShape.type === 'pen') {
+      draftShape.points.push(pos);
+    } else if (draftShape.type === 'line') {
+      draftShape.points[1] = pos;
+    }
+    redraw();
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!isDrawing || !draftShape) return;
+    isDrawing = false;
+    annotations.push(draftShape);
+    draftShape = null;
+    redraw();
+  });
 }
 
 /**
@@ -1211,6 +1498,7 @@ function updateExerciseDropdown() {
  * Switches video source
  */
 async function switchVideoSource(source) {
+  stopAllStreams();
   state.videoSource = source;
 
   if (bgCtx) {
@@ -1222,6 +1510,9 @@ async function switchVideoSource(source) {
 
   elements.sourceCameraBtn.classList.toggle('active', source === 'camera');
   elements.sourceUploadBtn.classList.toggle('active', source === 'upload');
+  if (elements.sourceCompareBtn) {
+    elements.sourceCompareBtn.classList.toggle('active', source === 'compare');
+  }
   elements.sourceDemoBtn.classList.toggle('active', source === 'demo');
   elements.demoBadge.style.display = source === 'demo' ? 'flex' : 'none';
   if (elements.toggleFlawBtn) {
@@ -1234,36 +1525,237 @@ async function switchVideoSource(source) {
     elements.calibrateBtn.style.display = source === 'camera' ? 'inline-block' : 'none';
   }
   if (elements.videoScrubberBar) {
-    elements.videoScrubberBar.style.display = source === 'upload' ? 'flex' : 'none';
+    elements.videoScrubberBar.style.display = (source === 'upload' || source === 'compare') ? 'flex' : 'none';
+  }
+  if (elements.proCameraBar) {
+    elements.proCameraBar.style.display = source === 'camera' ? 'flex' : 'none';
+  }
+  if (elements.compareStage) {
+    elements.compareStage.style.display = source === 'compare' ? 'grid' : 'none';
+  }
+  if (elements.overlay) {
+    elements.overlay.style.display = source === 'compare' ? 'none' : 'block';
+  }
+  if (elements.backgroundCanvas) {
+    elements.backgroundCanvas.style.display = source === 'compare' ? 'none' : 'block';
   }
 
-  if (cameraInstance) {
-    cameraInstance.stop();
-    cameraInstance = null;
-  }
-  if (elements.webcam.srcObject) {
-    elements.webcam.srcObject.getTracks().forEach(track => track.stop());
-    elements.webcam.srcObject = null;
-  }
+  elements.webcam.style.display = source === 'camera' ? 'block' : 'none';
+  elements.videoUploadPlayer.style.display = source === 'upload' ? 'block' : 'none';
 
-  if (demoAnimationFrameId) {
-    cancelAnimationFrame(demoAnimationFrameId);
-    demoAnimationFrameId = null;
-  }
-
-  elements.webcam.style.display = 'none';
-  elements.videoUploadPlayer.style.display = 'none';
+  landmarkSmoother.reset();
 
   if (source === 'camera') {
-    landmarkSmoother.reset();
-    elements.webcam.style.display = 'block';
     startWebcam();
   } else if (source === 'upload') {
-    landmarkSmoother.reset();
-    elements.videoUploadPlayer.style.display = 'block';
+    if (elements.videoUploadPlayer.src) {
+      elements.videoUploadPlayer.play().catch(() => {});
+    }
   } else if (source === 'demo') {
-    landmarkSmoother.reset();
     startDemoSimulation();
+  }
+}
+
+let roiCropCanvas = null;
+let roiCropCtx = null;
+
+function updateWebcamTransform() {
+  if (!elements.webcam) return;
+  const scaleX = state.isMirrored ? -1 : 1;
+  const zoomScale = !state.hardwareZoomActive && state.cameraZoom > 1.01 ? state.cameraZoom : 1;
+  elements.webcam.style.transform = `scale(${scaleX * zoomScale}, ${zoomScale})`;
+}
+
+function getCameraConstraints() {
+  const presets = {
+    '720p60': { width: { ideal: 1280, min: 640 }, height: { ideal: 720, min: 480 }, frameRate: { ideal: 60, min: 24 } },
+    '1080p60': { width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 60, min: 24 } },
+    '4k30': { width: { ideal: 3840, min: 1920 }, height: { ideal: 2160, min: 1080 }, frameRate: { ideal: 30, min: 24 } }
+  };
+  const preset = presets[state.cameraQuality] || presets['1080p60'];
+  const videoConstraints = { ...preset };
+
+  if (state.cameraDeviceId) {
+    videoConstraints.deviceId = { exact: state.cameraDeviceId };
+  } else {
+    videoConstraints.facingMode = state.cameraFacingMode;
+  }
+
+  return { video: videoConstraints, audio: false };
+}
+
+async function populateCameraDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices || !elements.cameraDeviceSelect) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoInputs = devices.filter(d => d.kind === 'videoinput');
+    const currentId = state.cameraDeviceId;
+
+    elements.cameraDeviceSelect.innerHTML = '';
+    if (videoInputs.length === 0) {
+      elements.cameraDeviceSelect.innerHTML = '<option value="">Default Camera</option>';
+      return;
+    }
+
+    videoInputs.forEach((dev, idx) => {
+      const opt = document.createElement('option');
+      opt.value = dev.deviceId;
+      opt.textContent = dev.label || `Camera ${idx + 1}`;
+      if (dev.deviceId === currentId) opt.selected = true;
+      elements.cameraDeviceSelect.appendChild(opt);
+    });
+  } catch (e) {
+    console.warn('Could not enumerate camera devices:', e);
+  }
+}
+
+async function applyCameraHardwareControls() {
+  const stream = elements.webcam && elements.webcam.srcObject;
+  const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+  if (!track) return;
+
+  state.hardwareZoomActive = false;
+  const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+  const advanced = [];
+
+  // Apply optical/hardware zoom if supported; otherwise digital ROI crop handles it
+  if (capabilities.zoom && typeof capabilities.zoom.min === 'number' && typeof capabilities.zoom.max === 'number') {
+    const clampedZoom = Math.min(capabilities.zoom.max, Math.max(capabilities.zoom.min, state.cameraZoom));
+    advanced.push({ zoom: clampedZoom });
+    state.hardwareZoomActive = true;
+  }
+
+  // Apply lighting/exposure presets where browser/hardware exposes them
+  if (capabilities.exposureMode && Array.isArray(capabilities.exposureMode)) {
+    if (capabilities.exposureMode.includes('continuous')) {
+      advanced.push({ exposureMode: 'continuous' });
+    }
+  }
+  if (capabilities.exposureCompensation && typeof capabilities.exposureCompensation.min === 'number') {
+    const compMap = { auto: 0, indoor: 0.7, outdoor: -0.7 };
+    const targetComp = compMap[state.lightingMode] ?? 0;
+    const clampedComp = Math.min(capabilities.exposureCompensation.max, Math.max(capabilities.exposureCompensation.min, targetComp));
+    advanced.push({ exposureCompensation: clampedComp });
+  }
+
+  if (advanced.length > 0 && track.applyConstraints) {
+    try {
+      await track.applyConstraints({ advanced });
+    } catch (e) {
+      state.hardwareZoomActive = false;
+      console.warn('Camera hardware constraint notice:', e.message);
+    }
+  }
+
+  updateWebcamTransform();
+  updateCameraStatusBadge(track);
+}
+
+function updateCameraStatusBadge(track) {
+  if (!elements.cameraStatusBadge) return;
+  const settings = track && track.getSettings ? track.getSettings() : {};
+  const w = settings.width || elements.webcam?.videoWidth || '?';
+  const h = settings.height || elements.webcam?.videoHeight || '?';
+  const fps = settings.frameRate ? `${Math.round(settings.frameRate)}fps` : '';
+  const zoomType = state.cameraZoom > 1.01 ? (state.hardwareZoomActive ? 'HW Zoom' : 'ROI Crop') : '';
+  elements.cameraStatusBadge.textContent = [ `${w}×${h}`, fps, zoomType ].filter(Boolean).join(' • ');
+}
+
+function getPoseInputFrame(videoElem) {
+  if (state.hardwareZoomActive || state.cameraZoom <= 1.01 || !videoElem.videoWidth || !videoElem.videoHeight) {
+    return videoElem;
+  }
+  const vw = videoElem.videoWidth;
+  const vh = videoElem.videoHeight;
+  const cropW = Math.round(vw / state.cameraZoom);
+  const cropH = Math.round(vh / state.cameraZoom);
+  const sx = Math.round((vw - cropW) / 2);
+  const sy = Math.round((vh - cropH) / 2);
+
+  if (!roiCropCanvas) {
+    roiCropCanvas = document.createElement('canvas');
+    roiCropCtx = roiCropCanvas.getContext('2d');
+  }
+  if (roiCropCanvas.width !== cropW || roiCropCanvas.height !== cropH) {
+    roiCropCanvas.width = cropW;
+    roiCropCanvas.height = cropH;
+  }
+  roiCropCtx.drawImage(videoElem, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+  return roiCropCanvas;
+}
+
+function setupProCameraControls() {
+  if (elements.cameraDeviceSelect) {
+    elements.cameraDeviceSelect.addEventListener('change', (e) => {
+      state.cameraDeviceId = e.target.value;
+      if (state.videoSource === 'camera') {
+        stopAllStreams();
+        startWebcam();
+      }
+    });
+  }
+
+  if (elements.flipCameraBtn) {
+    elements.flipCameraBtn.addEventListener('click', () => {
+      state.cameraDeviceId = '';
+      state.cameraFacingMode = state.cameraFacingMode === 'user' ? 'environment' : 'user';
+      // Auto-disable mirror on rear camera
+      state.isMirrored = state.cameraFacingMode === 'user';
+      if (elements.mirrorToggleBtn) {
+        elements.mirrorToggleBtn.classList.toggle('active', state.isMirrored);
+        elements.mirrorToggleBtn.textContent = state.isMirrored ? '🪞 Mirrored: ON' : '🪞 Mirrored: OFF';
+      }
+      if (state.videoSource === 'camera') {
+        stopAllStreams();
+        startWebcam();
+      }
+    });
+  }
+
+  if (elements.cameraQualitySelect) {
+    elements.cameraQualitySelect.addEventListener('change', (e) => {
+      state.cameraQuality = e.target.value;
+      if (state.videoSource === 'camera') {
+        stopAllStreams();
+        startWebcam();
+      }
+    });
+  }
+
+  if (elements.lightingModeSelect) {
+    elements.lightingModeSelect.addEventListener('change', (e) => {
+      state.lightingMode = e.target.value;
+      applyCameraHardwareControls();
+    });
+  }
+
+  if (elements.cameraZoomSlider) {
+    elements.cameraZoomSlider.addEventListener('input', (e) => {
+      state.cameraZoom = parseFloat(e.target.value) || 1.0;
+      if (elements.cameraZoomValue) {
+        elements.cameraZoomValue.textContent = `${state.cameraZoom.toFixed(1)}x`;
+      }
+      applyCameraHardwareControls();
+    });
+  }
+
+  if (elements.longRangeToggleBtn) {
+    elements.longRangeToggleBtn.addEventListener('click', () => {
+      state.longRangeMode = !state.longRangeMode;
+      elements.longRangeToggleBtn.classList.toggle('active', state.longRangeMode);
+      elements.longRangeToggleBtn.textContent = state.longRangeMode
+        ? '📡 Long-Range Mode: ON'
+        : '📡 Long-Range Mode: OFF';
+
+      if (poseDetector) {
+        poseDetector.setOptions({
+          modelComplexity: state.longRangeMode ? 2 : 1,
+          minDetectionConfidence: state.longRangeMode ? 0.4 : 0.5,
+          minTrackingConfidence: state.longRangeMode ? 0.4 : 0.5
+        });
+      }
+      voiceCoach.speak(state.longRangeMode ? 'Long range tracking enabled' : 'Standard range tracking');
+    });
   }
 }
 
@@ -1273,86 +1765,63 @@ async function switchVideoSource(source) {
 async function startWebcam() {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Camera access requires HTTPS or http://localhost. If running locally, please serve via http://localhost:3000 instead of opening index.html directly as a file:// URL.');
-    }
-
-    if (!poseDetector) {
-      initMediaPipePose();
+      throw new Error('Camera access requires HTTPS or http://localhost. If running locally, please serve via http://localhost:5173 / localhost:3000 instead of opening index.html directly as a file:// URL.');
     }
 
     if (elements.framingPill) {
-      elements.framingPill.textContent = '📷 Starting Camera...';
+      elements.framingPill.textContent = '📷 Connecting Camera...';
       elements.framingPill.style.borderColor = 'var(--cyan-primary)';
       elements.framingPill.style.color = 'var(--cyan-primary)';
     }
 
-    // Try MediaPipe's official Camera utility if loaded
-    if (window.Camera && typeof window.Camera === 'function') {
-      if (cameraInstance) {
-        try { cameraInstance.stop(); } catch (e) {}
-        cameraInstance = null;
+    // Ensure Pose detector is initialized
+    await ensurePoseDetector();
+
+    const constraints = getCameraConstraints();
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    elements.webcam.srcObject = stream;
+
+    await populateCameraDevices();
+
+    await new Promise((resolve) => {
+      elements.webcam.onloadedmetadata = () => {
+        elements.webcam.play().then(resolve).catch(resolve);
+      };
+      if (elements.webcam.readyState >= 1) {
+        elements.webcam.play().then(resolve).catch(resolve);
+      }
+    });
+
+    await applyCameraHardwareControls();
+
+    state.isStreaming = true;
+    cameraStreamActive = true;
+    console.log('✅ Webcam active and streaming:', elements.webcam.videoWidth, 'x', elements.webcam.videoHeight);
+
+    // Continuous processing frame loop
+    const processCameraFrame = async () => {
+      if (!cameraStreamActive || state.videoSource !== 'camera') return;
+
+      if (elements.webcam && elements.webcam.readyState >= 2 && !elements.webcam.paused && !elements.webcam.ended) {
+        if (poseDetector && !isProcessingCameraFrame) {
+          isProcessingCameraFrame = true;
+          try {
+            const poseInput = getPoseInputFrame(elements.webcam);
+            await poseDetector.send({ image: poseInput });
+          } catch (err) {
+            console.warn('Camera Pose Detection Exception:', err);
+          } finally {
+            isProcessingCameraFrame = false;
+          }
+        }
       }
 
-      let isProcessing = false;
-      cameraInstance = new window.Camera(elements.webcam, {
-        onFrame: async () => {
-          if (state.videoSource === 'camera' && elements.webcam.readyState >= 2) {
-            if (!poseDetector) {
-              initMediaPipePose();
-            }
-            if (poseDetector && !isProcessing) {
-              isProcessing = true;
-              try {
-                await poseDetector.send({ image: elements.webcam });
-              } catch (err) {
-                console.warn('Camera Pose frame process warning:', err);
-              } finally {
-                isProcessing = false;
-              }
-            }
-          }
-        },
-        width: 1280,
-        height: 720
-      });
+      if (cameraStreamActive && state.videoSource === 'camera') {
+        requestAnimationFrame(processCameraFrame);
+      }
+    };
 
-      await cameraInstance.start();
-      state.isStreaming = true;
-      console.log('✅ Camera stream running via MediaPipe Camera utility');
-    } else {
-      // Fallback: Standard getUserMedia + requestAnimationFrame
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
-      });
-      elements.webcam.srcObject = stream;
-      await elements.webcam.play();
-      state.isStreaming = true;
-
-      let isProcessingCameraFrame = false;
-      const processCameraFrame = async () => {
-        if (state.videoSource === 'camera' && elements.webcam.readyState >= 2 && !elements.webcam.paused) {
-          if (!poseDetector) {
-            initMediaPipePose();
-          }
-          if (poseDetector && !isProcessingCameraFrame) {
-            isProcessingCameraFrame = true;
-            try {
-              await poseDetector.send({ image: elements.webcam });
-            } catch (err) {
-              console.warn('Camera Pose Detection Exception:', err);
-            } finally {
-              isProcessingCameraFrame = false;
-            }
-          }
-        }
-        if (state.videoSource === 'camera') {
-          requestAnimationFrame(processCameraFrame);
-        }
-      };
-
-      requestAnimationFrame(processCameraFrame);
-      console.log('✅ Camera stream running via getUserMedia loop');
-    }
+    requestAnimationFrame(processCameraFrame);
   } catch (err) {
     console.warn('Camera access error:', err);
     alert(`Camera Notice: ${err.message || 'Camera permission denied or camera device unavailable.'}\n\nFalling back to Interactive Simulator Demo.`);
@@ -1363,41 +1832,64 @@ async function startWebcam() {
 /**
  * Handles uploaded video file
  */
-function handleFileUpload(e) {
+async function handleFileUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
 
+  stopAllStreams();
   switchVideoSource('upload');
-  const url = URL.createObjectURL(file);
-  elements.videoUploadPlayer.src = url;
-  elements.videoUploadPlayer.play();
 
-  if (!poseDetector) {
-    initMediaPipePose();
+  try {
+    await ensurePoseDetector();
+  } catch (err) {
+    alert(`Pose Engine Notice: ${err.message || 'Could not initialize pose detector.'}`);
   }
 
+  if (currentUploadObjectUrl) {
+    try { URL.revokeObjectURL(currentUploadObjectUrl); } catch (err) {}
+    currentUploadObjectUrl = null;
+  }
+
+  const url = URL.createObjectURL(file);
+  currentUploadObjectUrl = url;
+  elements.videoUploadPlayer.src = url;
+  elements.videoUploadPlayer.onerror = () => {
+    alert('Load Video Error: This video file could not be decoded. Please use MP4 (H.264) or WebM.');
+    switchVideoSource('demo');
+  };
+  elements.videoUploadPlayer.play().catch(() => {});
+
   let isProcessingUploadFrame = false;
+  const sendSingleUploadFrame = async () => {
+    if (state.videoSource !== 'upload' || !poseDetector || isProcessingUploadFrame || elements.videoUploadPlayer.readyState < 2) return;
+    isProcessingUploadFrame = true;
+    try {
+      await poseDetector.send({ image: elements.videoUploadPlayer });
+    } catch (err) {
+      console.error('Video Upload Pose Detection Exception:', err);
+    } finally {
+      isProcessingUploadFrame = false;
+    }
+  };
+
   const processUploadedFrame = async () => {
     if (state.videoSource === 'upload' && !elements.videoUploadPlayer.paused && !elements.videoUploadPlayer.ended) {
-      if (!poseDetector) {
-        initMediaPipePose();
+      await sendSingleUploadFrame();
+      if (state.videoSource === 'upload') {
+        requestAnimationFrame(processUploadedFrame);
       }
-      if (poseDetector && !isProcessingUploadFrame) {
-        isProcessingUploadFrame = true;
-        try {
-          await poseDetector.send({ image: elements.videoUploadPlayer });
-        } catch (err) {
-          console.error('Video Upload Pose Detection Exception:', err);
-        } finally {
-          isProcessingUploadFrame = false;
-        }
-      }
-      requestAnimationFrame(processUploadedFrame);
     }
   };
 
   elements.videoUploadPlayer.onplay = () => {
     processUploadedFrame();
+  };
+
+  // Re-analyze paused frame when stepping frame-by-frame or scrubbing
+  elements.videoUploadPlayer.onseeked = () => {
+    if (elements.videoUploadPlayer.paused) {
+      sendSingleUploadFrame();
+    }
   };
 }
 
@@ -1448,20 +1940,33 @@ function onPoseResults(results) {
 
       elements.backgroundCanvas.width = width;
       elements.backgroundCanvas.height = height;
+    }
+
+    if (state.videoSource === 'demo' || state.digitalTwinMode) {
       bgCtx.clearRect(0, 0, width, height);
-      if (state.videoSource === 'demo') {
-        drawCyberBackdrop(bgCtx, width, height);
-      }
+      drawCyberBackdrop(bgCtx, width, height);
+    } else {
+      bgCtx.clearRect(0, 0, width, height);
     }
 
     ctx.clearRect(0, 0, width, height);
 
     if (!results || !results.poseLandmarks) {
+      if (lastPoseTimestamp && Date.now() - lastPoseTimestamp > 1200) {
+        landmarkSmoother.reset();
+      }
       if (state.showSilhouette) {
         drawBodySilhouetteStencil(ctx, width, height, false);
       }
+      if (elements.framingPill) {
+        elements.framingPill.textContent = '🔍 Searching for Body...';
+        elements.framingPill.style.borderColor = 'var(--amber-warn)';
+        elements.framingPill.style.color = 'var(--amber-warn)';
+      }
       return;
     }
+
+    lastPoseTimestamp = Date.now();
 
     const rawLandmarks = results.poseLandmarks;
     const landmarks = state.videoSource === 'demo' ? rawLandmarks : landmarkSmoother.smooth(rawLandmarks);
@@ -1472,13 +1977,15 @@ function onPoseResults(results) {
     // 1. Evaluate Body Framing & Stencil Fit
     let framing = { state: 'PERFECT', text: '🎯 Body Aligned', color: '#10b981' };
     try {
-      framing = evaluateBodyFraming(landmarks, width, height);
+      framing = evaluateBodyFraming(landmarks, width, height, { longRange: state.longRangeMode });
       if (elements.framingPill) {
         elements.framingPill.textContent = framing.text;
         elements.framingPill.style.borderColor = framing.color;
         elements.framingPill.style.color = framing.color;
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('Framing evaluation warning:', e);
+    }
 
     const isAligned = framing.state === 'PERFECT';
     if (state.showSilhouette) {
@@ -1487,7 +1994,7 @@ function onPoseResults(results) {
       } catch (e) {}
     }
 
-    // 2. Handle Auto-Calibration Samples
+    // 2. Handle Auto-Calibration Samples (require visible lower-body landmarks)
     if (state.isCalibrating) {
       const lHip = landmarks[POSE_LANDMARKS.LEFT_HIP];
       const rHip = landmarks[POSE_LANDMARKS.RIGHT_HIP];
@@ -1495,12 +2002,17 @@ function onPoseResults(results) {
       const rKnee = landmarks[POSE_LANDMARKS.RIGHT_KNEE];
       const lAnkle = landmarks[POSE_LANDMARKS.LEFT_ANKLE];
       const rAnkle = landmarks[POSE_LANDMARKS.RIGHT_ANKLE];
+      const calVis = (pt) => pt && (pt.visibility === undefined || pt.visibility >= 0.5);
 
-      if (lHip && rHip && lKnee && rKnee && lAnkle && rAnkle) {
+      if (calVis(lHip) && calVis(rHip) && calVis(lKnee) && calVis(rKnee) && calVis(lAnkle) && calVis(rAnkle)) {
         const valgusL = calculateAngle(lHip, lKnee, lAnkle);
         const valgusR = calculateAngle(rHip, rKnee, rAnkle);
         state.calibrationSamples.push({ valgusL, valgusR });
         state.calibrationCount++;
+
+        if (elements.calibrateBtn) {
+          elements.calibrateBtn.textContent = `⏳ Calibrating (${state.calibrationCount}/45)`;
+        }
 
         if (state.calibrationCount >= 45) {
           const avgL = state.calibrationSamples.reduce((a, b) => a + b.valgusL, 0) / state.calibrationSamples.length;
@@ -1515,14 +2027,33 @@ function onPoseResults(results) {
           voiceCoach.playChime('lock_success');
           voiceCoach.speak('Calibration complete! Ready to start screening.');
         }
+      } else if (elements.calibrateBtn) {
+        elements.calibrateBtn.textContent = '⚠️ Show Full Legs to Calibrate';
       }
     }
 
-    // 3. Biomechanical Evaluation with Sports Profile & Calibration Offset
-    const riskData = evaluateACLRisk(landmarks, state.exerciseId, state.currentSport);
-    if (state.isCalibrated) {
-      riskData.valgusLeft = Math.round(riskData.valgusLeft + state.neutralOffsetValgusL);
-      riskData.valgusRight = Math.round(riskData.valgusRight + state.neutralOffsetValgusR);
+    // 3. Biomechanical Evaluation with Sports Profile, Calibration Offset & 3D World Landmarks
+    const calOffsets = state.isCalibrated
+      ? { valgusL: state.neutralOffsetValgusL, valgusR: state.neutralOffsetValgusR }
+      : null;
+    const worldLandmarks = results.poseWorldLandmarks || null;
+    const riskData = evaluateACLRisk(landmarks, state.exerciseId, state.currentSport, calOffsets, worldLandmarks);
+    const velData = velocityTracker.update(riskData.avgFlexion);
+    riskData.angularVelocity = velData.currentVelocity;
+    riskData.peakAngularVelocity = velData.peakVelocity;
+
+    // Record 24-frame joint trajectory trails for Digital Twin view
+    const lKnee = landmarks[POSE_LANDMARKS.LEFT_KNEE];
+    const rKnee = landmarks[POSE_LANDMARKS.RIGHT_KNEE];
+    const lHip = landmarks[POSE_LANDMARKS.LEFT_HIP];
+    const rHip = landmarks[POSE_LANDMARKS.RIGHT_HIP];
+    if (lKnee && rKnee && lHip && rHip) {
+      jointTrails.leftKnee.push({ x: lKnee.x, y: lKnee.y });
+      jointTrails.rightKnee.push({ x: rKnee.x, y: rKnee.y });
+      jointTrails.pelvis.push({ x: (lHip.x + rHip.x) / 2, y: (lHip.y + rHip.y) / 2 });
+      if (jointTrails.leftKnee.length > 24) jointTrails.leftKnee.shift();
+      if (jointTrails.rightKnee.length > 24) jointTrails.rightKnee.shift();
+      if (jointTrails.pelvis.length > 24) jointTrails.pelvis.shift();
     }
 
     let repData = { repCount: repTracker.repCount, phase: 'IDLE', romPercent: 0, newRepCompleted: false };
@@ -1573,6 +2104,11 @@ function onPoseResults(results) {
       } catch (e) {
         console.warn('Grid render note:', e);
       }
+    }
+    if (state.digitalTwinMode) {
+      try {
+        drawJointTrajectoryTrails(ctx, width, height, jointTrails, activeVideo, isMirrored);
+      } catch (e) {}
     }
     if (state.showSkeleton) {
       try {
@@ -1993,6 +2529,10 @@ function resetSession() {
   state.neutralOffsetValgusR = 0;
   landmarkSmoother.reset();
   repTracker.reset();
+  velocityTracker.reset();
+  jointTrails.leftKnee = [];
+  jointTrails.rightKnee = [];
+  jointTrails.pelvis = [];
 
   elements.historyList.innerHTML = '';
   if (telemetryChart) {

@@ -1,7 +1,10 @@
 import { POSE_LANDMARKS } from './kinematics.js';
 
 export function mapLandmarkToCanvas(pt, canvasWidth, canvasHeight, videoElem, isMirrored = false) {
-  if (!videoElem || !videoElem.videoWidth || !videoElem.videoHeight) {
+  if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) {
+    return { x: 0, y: 0 };
+  }
+  if (!videoElem || !videoElem.videoWidth || !videoElem.videoHeight || !canvasWidth || !canvasHeight) {
     const normX = isMirrored ? (1 - pt.x) : pt.x;
     return {
       x: normX * canvasWidth,
@@ -185,6 +188,8 @@ export function drawCenterAlignmentGrid(c, w, h, lm, videoElem, isMirrored) {
 }
 
 export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMirrored) {
+  if (!lm || lm.length < 33) return;
+
   const connections = [
     // Head / Facial Geometry
     [POSE_LANDMARKS.NOSE, POSE_LANDMARKS.LEFT_EYE_INNER],
@@ -237,9 +242,9 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
   c.save();
 
   // Evaluate which specific joints have posture flaws
-  const isLeftKneeError = riskData.collapseLeft > 7.5 || (riskData.valgusLeft && riskData.valgusLeft < 172);
-  const isRightKneeError = riskData.collapseRight > 7.5 || (riskData.valgusRight && riskData.valgusRight < 172);
-  const isTrunkError = riskData.trunkLean > 12;
+  const isLeftKneeError = riskData && ((riskData.collapseLeft && riskData.collapseLeft > 7.5) || (riskData.valgusLeft && riskData.valgusLeft < 172));
+  const isRightKneeError = riskData && ((riskData.collapseRight && riskData.collapseRight > 7.5) || (riskData.valgusRight && riskData.valgusRight < 172));
+  const isTrunkError = riskData && riskData.trunkLean > 12;
 
   // 1. Draw connecting bone lines
   connections.forEach(([i1, i2]) => {
@@ -247,20 +252,34 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
     const lm2 = lm[i2];
     if (!lm1 || !lm2) return;
 
+    // Filter out bone if EITHER endpoint has low detection confidence to prevent rogue lines outside the body
+    if ((lm1.visibility !== undefined && lm1.visibility < 0.35) || (lm2.visibility !== undefined && lm2.visibility < 0.35)) return;
+
     const p1 = mapLandmarkToCanvas(lm1, w, h, videoElem, isMirrored);
     const p2 = mapLandmarkToCanvas(lm2, w, h, videoElem, isMirrored);
 
-    let boneColor = 'rgba(6, 182, 212, 0.85)';
+    let boneColor = 'rgba(6, 182, 212, 0.9)';
     let boneWidth = 3.5;
+    let shadowColor = 'rgba(6, 182, 212, 0.4)';
 
     if ((i1 === POSE_LANDMARKS.LEFT_KNEE || i2 === POSE_LANDMARKS.LEFT_KNEE) && isLeftKneeError) {
       boneColor = '#ef4444';
       boneWidth = 4.5;
+      shadowColor = 'rgba(239, 68, 68, 0.6)';
     } else if ((i1 === POSE_LANDMARKS.RIGHT_KNEE || i2 === POSE_LANDMARKS.RIGHT_KNEE) && isRightKneeError) {
       boneColor = '#ef4444';
       boneWidth = 4.5;
+      shadowColor = 'rgba(239, 68, 68, 0.6)';
+    } else if ((i1 === POSE_LANDMARKS.LEFT_SHOULDER && i2 === POSE_LANDMARKS.LEFT_HIP) && isTrunkError) {
+      boneColor = '#f59e0b';
+      shadowColor = 'rgba(245, 158, 11, 0.5)';
+    } else if ((i1 === POSE_LANDMARKS.RIGHT_SHOULDER && i2 === POSE_LANDMARKS.RIGHT_HIP) && isTrunkError) {
+      boneColor = '#f59e0b';
+      shadowColor = 'rgba(245, 158, 11, 0.5)';
     }
 
+    c.shadowColor = shadowColor;
+    c.shadowBlur = 6;
     c.strokeStyle = boneColor;
     c.lineWidth = boneWidth;
     c.lineCap = 'round';
@@ -271,9 +290,12 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
     c.stroke();
   });
 
+  c.shadowBlur = 0;
+
   // 2. Draw ALL 33 Joint Points Clearly & Aesthetically
   lm.forEach((pt, idx) => {
     if (idx > 32 || !pt) return;
+    if (pt.visibility !== undefined && pt.visibility < 0.3) return;
 
     const p = mapLandmarkToCanvas(pt, w, h, videoElem, isMirrored);
 
@@ -287,17 +309,22 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
       POSE_LANDMARKS.LEFT_ANKLE, POSE_LANDMARKS.RIGHT_ANKLE
     ].includes(idx);
 
-    const dotRadius = isMajorJoint ? 5.0 : 3.2;
-    const haloRadius = isMajorJoint ? 8.0 : 5.0;
+    const isFlawedJoint = (idx === POSE_LANDMARKS.LEFT_KNEE && isLeftKneeError) ||
+                         (idx === POSE_LANDMARKS.RIGHT_KNEE && isRightKneeError);
 
-    // Outer cyan glow
-    c.fillStyle = 'rgba(6, 182, 212, 0.35)';
+    const dotRadius = isMajorJoint ? 5.5 : 3.5;
+    const haloRadius = isMajorJoint ? 9.0 : 5.5;
+    const primaryColor = isFlawedJoint ? '#ef4444' : '#06b6d4';
+    const haloColor = isFlawedJoint ? 'rgba(239, 68, 68, 0.45)' : 'rgba(6, 182, 212, 0.35)';
+
+    // Outer glow halo
+    c.fillStyle = haloColor;
     c.beginPath();
     c.arc(p.x, p.y, haloRadius, 0, 2 * Math.PI);
     c.fill();
 
-    // Cyan ring
-    c.strokeStyle = '#06b6d4';
+    // Primary ring
+    c.strokeStyle = primaryColor;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(p.x, p.y, dotRadius + 1.5, 0, 2 * Math.PI);
@@ -314,29 +341,32 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
 }
 
 export function drawAngleAnnotations(c, w, h, lm, riskData, videoElem, isMirrored) {
+  if (!riskData || !lm) return;
   const lKnee = lm[POSE_LANDMARKS.LEFT_KNEE];
   const rKnee = lm[POSE_LANDMARKS.RIGHT_KNEE];
-  const isLeftKneeError = riskData.collapseLeft > 8 || riskData.valgusLeft < 168;
-  const isRightKneeError = riskData.collapseRight > 8 || riskData.valgusRight < 168;
+  const isLeftKneeError = (riskData.collapseLeft && riskData.collapseLeft > 7.5) || (riskData.valgusLeft && riskData.valgusLeft < 172);
+  const isRightKneeError = (riskData.collapseRight && riskData.collapseRight > 7.5) || (riskData.valgusRight && riskData.valgusRight < 172);
 
   c.save();
 
   // Left Knee Badge (Red if faulty, Green if correct)
-  if (lKnee && (!lKnee.visibility || lKnee.visibility > 0.4)) {
+  if (lKnee && (lKnee.visibility === undefined || lKnee.visibility > 0.4)) {
     const p = mapLandmarkToCanvas(lKnee, w, h, videoElem, isMirrored);
-    drawBadge(c, p.x + 15, p.y, `${isLeftKneeError ? '⚠️ ' : ''}L: ${riskData.valgusLeft}°`, isLeftKneeError ? '#ef4444' : '#10b981');
+    const text = `${isLeftKneeError ? '⚠️ ' : ''}L: ${riskData.valgusLeft || 180}°`;
+    drawBadge(c, p.x + 15, p.y, text, isLeftKneeError ? '#ef4444' : '#10b981');
   }
 
   // Right Knee Badge (Red if faulty, Green if correct)
-  if (rKnee && (!rKnee.visibility || rKnee.visibility > 0.4)) {
+  if (rKnee && (rKnee.visibility === undefined || rKnee.visibility > 0.4)) {
     const p = mapLandmarkToCanvas(rKnee, w, h, videoElem, isMirrored);
-    drawBadge(c, p.x - 90, p.y, `${isRightKneeError ? '⚠️ ' : ''}R: ${riskData.valgusRight}°`, isRightKneeError ? '#ef4444' : '#10b981');
+    const text = `${isRightKneeError ? '⚠️ ' : ''}R: ${riskData.valgusRight || 180}°`;
+    drawBadge(c, p.x - 100, p.y, text, isRightKneeError ? '#ef4444' : '#10b981');
   }
 
   // Trunk Sway Badge (Only appears if posture tilts)
   if (riskData.trunkLean > 12) {
     const nose = lm[POSE_LANDMARKS.NOSE];
-    if (nose) {
+    if (nose && (nose.visibility === undefined || nose.visibility > 0.4)) {
       const p = mapLandmarkToCanvas(nose, w, h, videoElem, isMirrored);
       drawBadge(c, p.x + 20, p.y, `⚠️ Lean: ${riskData.trunkLean}°`, '#ef4444');
     }
@@ -346,15 +376,59 @@ export function drawAngleAnnotations(c, w, h, lm, riskData, videoElem, isMirrore
 }
 
 export function drawBadge(c, x, y, text, color) {
-  c.fillStyle = 'rgba(12, 18, 32, 0.88)';
+  c.save();
+  c.font = 'bold 11px Inter, sans-serif';
+  const textWidth = c.measureText(text).width;
+  const paddingX = 10;
+  const badgeWidth = textWidth + paddingX * 2;
+  const badgeHeight = 24;
+
+  // Clamping within canvas boundaries
+  const drawX = Math.max(8, x);
+  const drawY = Math.max(16, y);
+
+  c.fillStyle = 'rgba(12, 18, 32, 0.90)';
   c.strokeStyle = color;
   c.lineWidth = 1.5;
   c.beginPath();
-  c.roundRect(x, y - 12, 68, 24, 6);
+  c.roundRect(drawX, drawY - 12, badgeWidth, badgeHeight, 6);
   c.fill();
   c.stroke();
 
-  c.fillStyle = '#fff';
-  c.font = 'bold 11px Inter, sans-serif';
-  c.fillText(text, x + 8, y + 4);
+  c.fillStyle = '#ffffff';
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.fillText(text, drawX + paddingX, drawY);
+  c.restore();
 }
+
+/**
+ * Draws glowing joint trajectory trails (used in Digital Twin mode)
+ */
+export function drawJointTrajectoryTrails(c, w, h, trails, videoElem, isMirrored) {
+  if (!trails) return;
+  const series = [
+    { points: trails.leftKnee, color: '0, 229, 255' },
+    { points: trails.rightKnee, color: '163, 230, 53' },
+    { points: trails.pelvis, color: '245, 158, 11' }
+  ];
+
+  c.save();
+  series.forEach(({ points, color }) => {
+    if (!points || points.length < 2) return;
+    for (let i = 1; i < points.length; i++) {
+      const p0 = mapLandmarkToCanvas(points[i - 1], w, h, videoElem, isMirrored);
+      const p1 = mapLandmarkToCanvas(points[i], w, h, videoElem, isMirrored);
+      const alpha = (i / points.length) * 0.75;
+      c.strokeStyle = `rgba(${color}, ${alpha.toFixed(2)})`;
+      c.lineWidth = 2 + (i / points.length) * 2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(p0.x, p0.y);
+      c.lineTo(p1.x, p1.y);
+      c.stroke();
+    }
+  });
+  c.restore();
+}
+

@@ -107,15 +107,30 @@ export class LandmarkSmoother {
     for (let i = 0; i < rawLandmarks.length; i++) {
       const raw = rawLandmarks[i];
       const prev = this.smoothedLandmarks[i];
+      if (!raw || !Number.isFinite(raw.x) || !Number.isFinite(raw.y)) continue;
 
-      // Dynamic velocity-sensitive smoothing (higher responsiveness for rapid motion)
+      const vis = raw.visibility !== undefined ? raw.visibility : 1.0;
+
+      // Hold previous position if landmark is occluded/unreliable to prevent skeleton teleporting
+      if (vis < 0.35) {
+        prev.visibility = vis;
+        continue;
+      }
+
+      // Dynamic velocity-sensitive smoothing with outlier glitch rejection
       const dist = Math.hypot(raw.x - prev.x, raw.y - prev.y);
-      const adaptiveAlpha = Math.min(0.85, Math.max(this.alpha, this.alpha + dist * 3.0));
+      let adaptiveAlpha;
+      if (dist > 0.25 && vis < 0.65) {
+        // Momentary glitch spike: heavily damp instead of snapping
+        adaptiveAlpha = 0.12;
+      } else {
+        adaptiveAlpha = Math.min(0.82, Math.max(this.alpha, this.alpha + dist * 2.5));
+      }
 
       prev.x = prev.x + adaptiveAlpha * (raw.x - prev.x);
       prev.y = prev.y + adaptiveAlpha * (raw.y - prev.y);
       prev.z = (prev.z || 0) + adaptiveAlpha * ((raw.z || 0) - (prev.z || 0));
-      prev.visibility = raw.visibility;
+      prev.visibility = vis;
     }
 
     return this.smoothedLandmarks;
@@ -272,6 +287,58 @@ export function calculatePelvicTilt(leftHip, rightHip) {
 }
 
 /**
+ * Calculates 3D Axial Segment Rotation (Yaw) in degrees from left/right paired landmarks
+ * (e.g., Pelvic Rotation or Shoulder/Trunk Rotation using poseWorldLandmarks)
+ */
+export function calculateSegmentRotation3D(leftPt, rightPt) {
+  if (!leftPt || !rightPt) return 0;
+  const dx = leftPt.x - rightPt.x;
+  const dz = (leftPt.z || 0) - (rightPt.z || 0);
+  if (Math.hypot(dx, dz) < 0.01) return 0;
+  const yawRad = Math.atan2(dz, Math.abs(dx));
+  return Math.round((yawRad * 180 / Math.PI) * 10) / 10;
+}
+
+/**
+ * Tracks Joint Angular Velocity (°/s) to detect rapid knee valgus / flexion collapse on impact
+ */
+export class JointVelocityTracker {
+  constructor() {
+    this.prevFlexion = null;
+    this.prevTime = null;
+    this.peakVelocityDegPerSec = 0;
+  }
+
+  reset() {
+    this.prevFlexion = null;
+    this.prevTime = null;
+    this.peakVelocityDegPerSec = 0;
+  }
+
+  update(avgFlexion, timestampMs = Date.now()) {
+    if (this.prevFlexion === null || this.prevTime === null) {
+      this.prevFlexion = avgFlexion;
+      this.prevTime = timestampMs;
+      return { currentVelocity: 0, peakVelocity: this.peakVelocityDegPerSec };
+    }
+
+    const dtSec = (timestampMs - this.prevTime) / 1000;
+    if (dtSec <= 0.005) {
+      return { currentVelocity: 0, peakVelocity: this.peakVelocityDegPerSec };
+    }
+
+    const vel = Math.round(Math.abs(avgFlexion - this.prevFlexion) / dtSec);
+    if (vel > this.peakVelocityDegPerSec && vel < 1200) {
+      this.peakVelocityDegPerSec = vel;
+    }
+
+    this.prevFlexion = avgFlexion;
+    this.prevTime = timestampMs;
+    return { currentVelocity: vel, peakVelocity: this.peakVelocityDegPerSec };
+  }
+}
+
+/**
  * Calculates Limb Asymmetry %
  */
 export function calculateAsymmetry(valLeft, valRight) {
@@ -285,7 +352,7 @@ export function calculateAsymmetry(valLeft, valRight) {
 /**
  * Comprehensive ACL Injury Risk Assessment Algorithm with Sports-Specific Weighting
  */
-export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'general') {
+export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'general', calibrationOffsets = null, worldLandmarks = null) {
   if (!landmarks || landmarks.length < 33) {
     return {
       score: 0,
@@ -318,15 +385,47 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
   const lShoulder = landmarks[POSE_LANDMARKS.LEFT_SHOULDER];
   const rShoulder = landmarks[POSE_LANDMARKS.RIGHT_SHOULDER];
 
-  const leftValgusData = calculateKneeValgusFPPA(lHip, lKnee, lAnkle, true, rHip);
-  const rightValgusData = calculateKneeValgusFPPA(rHip, rKnee, rAnkle, false, lHip);
+  const isVis = (pt) => pt && (pt.visibility === undefined || pt.visibility >= 0.35);
+  const leftLegVisible = isVis(lHip) && isVis(lKnee) && isVis(lAnkle);
+  const rightLegVisible = isVis(rHip) && isVis(rKnee) && isVis(rAnkle);
 
-  const leftFlexion = calculateKneeFlexion(lHip, lKnee, lAnkle);
-  const rightFlexion = calculateKneeFlexion(rHip, rKnee, rAnkle);
+  const leftValgusData = leftLegVisible
+    ? calculateKneeValgusFPPA(lHip, lKnee, lAnkle, true, rHip)
+    : { fppa: 180, valgusCollapseDeg: 0, isValgus: false, direction: 'neutral' };
+  const rightValgusData = rightLegVisible
+    ? calculateKneeValgusFPPA(rHip, rKnee, rAnkle, false, lHip)
+    : { fppa: 180, valgusCollapseDeg: 0, isValgus: false, direction: 'neutral' };
+
+  if (calibrationOffsets) {
+    if (leftLegVisible && calibrationOffsets.valgusL) {
+      leftValgusData.valgusCollapseDeg = Math.max(0, Math.round((leftValgusData.valgusCollapseDeg - Math.abs(calibrationOffsets.valgusL) * 0.5) * 10) / 10);
+      leftValgusData.fppa = Math.round((180 - leftValgusData.valgusCollapseDeg) * 10) / 10;
+      leftValgusData.isValgus = leftValgusData.valgusCollapseDeg > 7.5;
+    }
+    if (rightLegVisible && calibrationOffsets.valgusR) {
+      rightValgusData.valgusCollapseDeg = Math.max(0, Math.round((rightValgusData.valgusCollapseDeg - Math.abs(calibrationOffsets.valgusR) * 0.5) * 10) / 10);
+      rightValgusData.fppa = Math.round((180 - rightValgusData.valgusCollapseDeg) * 10) / 10;
+      rightValgusData.isValgus = rightValgusData.valgusCollapseDeg > 7.5;
+    }
+  }
+
+  const leftFlexion = leftLegVisible
+    ? (worldLandmarks && worldLandmarks.length >= 33
+        ? calculateAngle3D(worldLandmarks[POSE_LANDMARKS.LEFT_HIP], worldLandmarks[POSE_LANDMARKS.LEFT_KNEE], worldLandmarks[POSE_LANDMARKS.LEFT_ANKLE], 1.0)
+        : calculateKneeFlexion(lHip, lKnee, lAnkle))
+    : 180;
+  const rightFlexion = rightLegVisible
+    ? (worldLandmarks && worldLandmarks.length >= 33
+        ? calculateAngle3D(worldLandmarks[POSE_LANDMARKS.RIGHT_HIP], worldLandmarks[POSE_LANDMARKS.RIGHT_KNEE], worldLandmarks[POSE_LANDMARKS.RIGHT_ANKLE], 1.0)
+        : calculateKneeFlexion(rHip, rKnee, rAnkle))
+    : 180;
   const avgFlexion = (leftFlexion + rightFlexion) / 2;
 
   const trunkLean = calculateTrunkLean(lShoulder, rShoulder, lHip, rHip);
   const pelvicTilt = calculatePelvicTilt(lHip, rHip);
+  const pelvicRotation3D = worldLandmarks && worldLandmarks.length >= 33
+    ? calculateSegmentRotation3D(worldLandmarks[POSE_LANDMARKS.LEFT_HIP], worldLandmarks[POSE_LANDMARKS.RIGHT_HIP])
+    : 0;
   const asymmetry = calculateAsymmetry(leftValgusData.valgusCollapseDeg, rightValgusData.valgusCollapseDeg);
 
   const feedbacks = [];
@@ -429,6 +528,7 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
     directionLeft: leftValgusData.direction,
     directionRight: rightValgusData.direction,
     flexionLeft: Math.round(leftFlexion),
+    pelvicRotation3D,
     flexionRight: Math.round(rightFlexion),
     avgFlexion: Math.round(avgFlexion),
     asymmetry,
@@ -1078,4 +1178,60 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       return landmarks;
     }
   }
+
+/**
+ * Evaluates body framing in the video viewport.
+ * Provides real-time guidance (e.g. step back, move closer, center body, full lower body needed).
+ * @param {Array} landmarks - 33 MediaPipe pose landmarks
+ * @param {number} width - Canvas width
+ * @param {number} height - Canvas height
+ * @returns {Object} { state: string, text: string, color: string }
+ */
+export function evaluateBodyFraming(landmarks, width = 800, height = 450, options = {}) {
+  const { longRange = false } = options;
+  if (!landmarks || landmarks.length < 33) {
+    return { state: 'NO_BODY', text: '🔍 Searching for Body...', color: '#f59e0b' };
+  }
+
+  const lShoulder = landmarks[POSE_LANDMARKS.LEFT_SHOULDER];
+  const rShoulder = landmarks[POSE_LANDMARKS.RIGHT_SHOULDER];
+  const lHip = landmarks[POSE_LANDMARKS.LEFT_HIP];
+  const rHip = landmarks[POSE_LANDMARKS.RIGHT_HIP];
+  const lKnee = landmarks[POSE_LANDMARKS.LEFT_KNEE];
+  const rKnee = landmarks[POSE_LANDMARKS.RIGHT_KNEE];
+  const lAnkle = landmarks[POSE_LANDMARKS.LEFT_ANKLE];
+  const rAnkle = landmarks[POSE_LANDMARKS.RIGHT_ANKLE];
+
+  if (!lShoulder || !rShoulder || !lHip || !rHip) {
+    return { state: 'NO_BODY', text: '🔍 Align Upper Body', color: '#f59e0b' };
+  }
+
+  // Check shoulder width relative to viewport width (proximity check)
+  const shoulderWidth = Math.abs(rShoulder.x - lShoulder.x);
+  if (shoulderWidth > 0.65) {
+    return { state: 'TOO_CLOSE', text: '⚠️ Too Close - Step Back', color: '#f97316' };
+  }
+  const minShoulderWidth = longRange ? 0.025 : 0.08;
+  if (shoulderWidth < minShoulderWidth) {
+    return { state: 'TOO_FAR', text: '⚠️ Too Far - Move Closer', color: '#f97316' };
+  }
+
+  // Check horizontal centering
+  const midHipX = (lHip.x + rHip.x) / 2;
+  if (midHipX < 0.18 || midHipX > 0.82) {
+    return { state: 'OFF_CENTER', text: '⚠️ Center Yourself in Frame', color: '#f59e0b' };
+  }
+
+  // Check lower body visibility for knee/valgus screening
+  const minKneeVis = longRange ? 0.25 : 0.35;
+  const minAnkleVis = longRange ? 0.2 : 0.3;
+  const hasKnees = lKnee && rKnee && (lKnee.visibility === undefined || lKnee.visibility > minKneeVis) && (rKnee.visibility === undefined || rKnee.visibility > minKneeVis);
+  const hasAnkles = lAnkle && rAnkle && (lAnkle.visibility === undefined || lAnkle.visibility > minAnkleVis) && (rAnkle.visibility === undefined || rAnkle.visibility > minAnkleVis);
+
+  if (!hasKnees || !hasAnkles || (lAnkle && lAnkle.y > 1.05) || (rAnkle && rAnkle.y > 1.05)) {
+    return { state: 'LOWER_BODY_MISSING', text: '⚠️ Step Back - Full Legs Needed', color: '#f59e0b' };
+  }
+
+  return { state: 'PERFECT', text: longRange ? '📡 Long-Range Locked' : '🎯 Body Aligned', color: '#10b981' };
+}
 
