@@ -77,6 +77,7 @@ const state = {
   // Session Metrics
   sessionStartTime: Date.now(),
   telemetryLogs: [],
+  datasetFrames: [],
   maxRiskScore: 0,
   riskSum: 0,
   riskCount: 0,
@@ -241,6 +242,7 @@ const elements = {
   modalExcelBtn: document.getElementById('modalExcelBtn'),
   downloadCsvBtn: document.getElementById('downloadCsvBtn'),
   downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+  downloadDatasetBtn: document.getElementById('downloadDatasetBtn'),
   resetBtn: document.getElementById('resetBtn'),
   
   reportModal: document.getElementById('reportModal'),
@@ -854,6 +856,16 @@ function setupEventListeners() {
       telemetryLogs: state.telemetryLogs
     });
   });
+
+  if (elements.downloadDatasetBtn) {
+    elements.downloadDatasetBtn.addEventListener('click', () => {
+      ReportGenerator.downloadDatasetJSON(
+        state.datasetFrames,
+        { sport: state.currentSport, exercise: state.exerciseId },
+        `acl_shield_dataset_${state.currentSport}_${state.exerciseId}.json`
+      );
+    });
+  }
 
   elements.resetBtn.addEventListener('click', resetSession);
 
@@ -2220,7 +2232,7 @@ function onPoseResults(results) {
     handleCoachingFeedback(riskData, repData);
 
     // 8. Log Telemetry
-    logTelemetry(riskData, repData);
+    logTelemetry(riskData, repData, landmarks, worldLandmarks);
   } catch (renderErr) {
     console.error('Render Frame Error in onPoseResults:', renderErr);
   }
@@ -2314,13 +2326,34 @@ function addRepToHistoryList(rep) {
 /**
  * Logs telemetry sample
  */
-function logTelemetry(riskData, repData) {
+function logTelemetry(riskData, repData, landmarks = null, worldLandmarks = null) {
   state.riskSum += riskData.score;
   state.riskCount++;
 
   const now = Date.now();
   if (!state.lastLogTime || now - state.lastLogTime > 500) {
     state.lastLogTime = now;
+
+    if (landmarks && landmarks.length >= 33) {
+      state.datasetFrames.push({
+        t: now,
+        sport: state.currentSport,
+        exercise: state.exerciseId,
+        label: riskData.level,
+        metrics: {
+          riskScore: riskData.score,
+          lessScore: riskData.lessScore,
+          valgusLeft: riskData.valgusLeft,
+          valgusRight: riskData.valgusRight,
+          flexionLeft: riskData.flexionLeft,
+          flexionRight: riskData.flexionRight,
+          pelvicRotation3D: riskData.pelvicRotation3D || 0
+        },
+        poseLandmarks: landmarks.map(p => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), z: +(p.z || 0).toFixed(4), v: +(p.visibility ?? 1).toFixed(2) })),
+        poseWorldLandmarks: worldLandmarks ? worldLandmarks.map(p => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), z: +(p.z || 0).toFixed(4) })) : null
+      });
+      if (state.datasetFrames.length > 600) state.datasetFrames.shift();
+    }
     
     const sample = {
       timestamp: new Date().toLocaleTimeString(),
@@ -2661,6 +2694,7 @@ function showBiomechanicalReport() {
 function resetSession() {
   state.sessionStartTime = Date.now();
   state.telemetryLogs = [];
+  state.datasetFrames = [];
   state.maxRiskScore = 0;
   state.riskSum = 0;
   state.riskCount = 0;

@@ -477,5 +477,24 @@ export class ReportGenerator {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /**
+   * Exports anonymized 3D pose landmarks & biomechanical labels for ML/validation datasets
+   */
+  static downloadDatasetJSON(frames, meta = {}, filename = 'acl_shield_dataset.json') {
+    const payload = {
+      schema: 'acl-shield-pose-dataset-v1',
+      exportedAt: new Date().toISOString(),
+      anonymized: true,
+      metadata: {
+        sport: meta.sport || 'general',
+        exercise: meta.exercise || 'squat',
+        frameCount: Array.isArray(frames) ? frames.length : 0
+      },
+      frames: frames || []
+    };
+    ReportGenerator.downloadJSON(payload, filename);
   }
 }

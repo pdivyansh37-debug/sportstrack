@@ -359,6 +359,36 @@ export function calculateAsymmetry(valLeft, valRight) {
 }
 
 /**
+ * Computes Mean Absolute Error (MAE), Max Error, and Bias against ground-truth
+ * (e.g., clinical goniometer angles or jump-mat measurements) for validation studies.
+ */
+export function evaluateValidationError(predictedValues = [], groundTruthValues = []) {
+  const n = Math.min(predictedValues.length, groundTruthValues.length);
+  if (n === 0) {
+    return { count: 0, mae: 0, maxError: 0, bias: 0 };
+  }
+
+  let absSum = 0;
+  let signedSum = 0;
+  let maxErr = 0;
+
+  for (let i = 0; i < n; i++) {
+    const diff = Number(predictedValues[i]) - Number(groundTruthValues[i]);
+    const absDiff = Math.abs(diff);
+    absSum += absDiff;
+    signedSum += diff;
+    if (absDiff > maxErr) maxErr = absDiff;
+  }
+
+  return {
+    count: n,
+    mae: Math.round((absSum / n) * 100) / 100,
+    maxError: Math.round(maxErr * 100) / 100,
+    bias: Math.round((signedSum / n) * 100) / 100
+  };
+}
+
+/**
  * Comprehensive ACL Injury Risk Assessment Algorithm with Sports-Specific Weighting
  */
 export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'general', calibrationOffsets = null, worldLandmarks = null) {

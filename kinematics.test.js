@@ -6,6 +6,7 @@ import {
   calculateAsymmetry,
   evaluateBodyFraming,
   evaluateACLRisk,
+  evaluateValidationError,
   calculateSegmentRotation3D,
   JointVelocityTracker,
   JumpKinematicsTracker,
@@ -247,6 +248,16 @@ describe('kinematics math functions', () => {
     const first = mgr.processTelemetry({ score: 75, level: 'High Risk', feedbacks: ['Knee cave'] }, { name: 'A' }, 'Squat');
     expect(first).not.toBeNull();
     expect(mgr.processTelemetry({ score: 80, level: 'Severe Risk', feedbacks: ['Knee cave'] }, { name: 'A' }, 'Squat')).toBeNull();
+  });
+
+  it('evaluateValidationError should compute MAE, maxError, and bias vs ground truth', () => {
+    const predicted = [92, 88, 95, 101];
+    const groundTruth = [90, 90, 95, 100];
+    const stats = evaluateValidationError(predicted, groundTruth);
+    expect(stats.count).toBe(4);
+    expect(stats.mae).toBe(1.25);
+    expect(stats.maxError).toBe(2);
+    expect(stats.bias).toBe(0.25);
   });
 });
 
