@@ -190,151 +190,210 @@ export function drawCenterAlignmentGrid(c, w, h, lm, videoElem, isMirrored) {
 export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMirrored) {
   if (!lm || lm.length < 33) return;
 
-  const connections = [
-    // Head / Facial Geometry
-    [POSE_LANDMARKS.NOSE, POSE_LANDMARKS.LEFT_EYE_INNER],
-    [POSE_LANDMARKS.LEFT_EYE_INNER, POSE_LANDMARKS.LEFT_EYE],
-    [POSE_LANDMARKS.LEFT_EYE, POSE_LANDMARKS.LEFT_EYE_OUTER],
-    [POSE_LANDMARKS.LEFT_EYE_OUTER, POSE_LANDMARKS.LEFT_EAR],
-    [POSE_LANDMARKS.NOSE, POSE_LANDMARKS.RIGHT_EYE_INNER],
-    [POSE_LANDMARKS.RIGHT_EYE_INNER, POSE_LANDMARKS.RIGHT_EYE],
-    [POSE_LANDMARKS.RIGHT_EYE, POSE_LANDMARKS.RIGHT_EYE_OUTER],
-    [POSE_LANDMARKS.RIGHT_EYE_OUTER, POSE_LANDMARKS.RIGHT_EAR],
-    [POSE_LANDMARKS.MOUTH_LEFT, POSE_LANDMARKS.MOUTH_RIGHT],
-
-    // Torso Frame
-    [POSE_LANDMARKS.LEFT_SHOULDER, POSE_LANDMARKS.RIGHT_SHOULDER],
-    [POSE_LANDMARKS.LEFT_SHOULDER, POSE_LANDMARKS.LEFT_HIP],
-    [POSE_LANDMARKS.RIGHT_SHOULDER, POSE_LANDMARKS.RIGHT_HIP],
-    [POSE_LANDMARKS.LEFT_HIP, POSE_LANDMARKS.RIGHT_HIP],
-
-    // Left Arm & Hand
-    [POSE_LANDMARKS.LEFT_SHOULDER, POSE_LANDMARKS.LEFT_ELBOW],
-    [POSE_LANDMARKS.LEFT_ELBOW, POSE_LANDMARKS.LEFT_WRIST],
-    [POSE_LANDMARKS.LEFT_WRIST, POSE_LANDMARKS.LEFT_PINKY],
-    [POSE_LANDMARKS.LEFT_WRIST, POSE_LANDMARKS.LEFT_INDEX],
-    [POSE_LANDMARKS.LEFT_WRIST, POSE_LANDMARKS.LEFT_THUMB],
-    [POSE_LANDMARKS.LEFT_PINKY, POSE_LANDMARKS.LEFT_INDEX],
-
-    // Right Arm & Hand
-    [POSE_LANDMARKS.RIGHT_SHOULDER, POSE_LANDMARKS.RIGHT_ELBOW],
-    [POSE_LANDMARKS.RIGHT_ELBOW, POSE_LANDMARKS.RIGHT_WRIST],
-    [POSE_LANDMARKS.RIGHT_WRIST, POSE_LANDMARKS.RIGHT_PINKY],
-    [POSE_LANDMARKS.RIGHT_WRIST, POSE_LANDMARKS.RIGHT_INDEX],
-    [POSE_LANDMARKS.RIGHT_WRIST, POSE_LANDMARKS.RIGHT_THUMB],
-    [POSE_LANDMARKS.RIGHT_PINKY, POSE_LANDMARKS.RIGHT_INDEX],
-
-    // Left Leg & Foot
-    [POSE_LANDMARKS.LEFT_HIP, POSE_LANDMARKS.LEFT_KNEE],
-    [POSE_LANDMARKS.LEFT_KNEE, POSE_LANDMARKS.LEFT_ANKLE],
-    [POSE_LANDMARKS.LEFT_ANKLE, POSE_LANDMARKS.LEFT_HEEL],
-    [POSE_LANDMARKS.LEFT_HEEL, POSE_LANDMARKS.LEFT_FOOT_INDEX],
-    [POSE_LANDMARKS.LEFT_ANKLE, POSE_LANDMARKS.LEFT_FOOT_INDEX],
-
-    // Right Leg & Foot
-    [POSE_LANDMARKS.RIGHT_HIP, POSE_LANDMARKS.RIGHT_KNEE],
-    [POSE_LANDMARKS.RIGHT_KNEE, POSE_LANDMARKS.RIGHT_ANKLE],
-    [POSE_LANDMARKS.RIGHT_ANKLE, POSE_LANDMARKS.RIGHT_HEEL],
-    [POSE_LANDMARKS.RIGHT_HEEL, POSE_LANDMARKS.RIGHT_FOOT_INDEX],
-    [POSE_LANDMARKS.RIGHT_ANKLE, POSE_LANDMARKS.RIGHT_FOOT_INDEX]
-  ];
+  const isVis = (idx) => {
+    const p = lm[idx];
+    return p && (p.visibility === undefined || p.visibility >= 0.35);
+  };
+  const pt = (idx) => (isVis(idx) ? mapLandmarkToCanvas(lm[idx], w, h, videoElem, isMirrored) : null);
 
   c.save();
 
-  // Evaluate which specific joints have posture flaws
   const isLeftKneeError = riskData && ((riskData.collapseLeft && riskData.collapseLeft > 7.5) || (riskData.valgusLeft && riskData.valgusLeft < 172));
   const isRightKneeError = riskData && ((riskData.collapseRight && riskData.collapseRight > 7.5) || (riskData.valgusRight && riskData.valgusRight < 172));
   const isTrunkError = riskData && riskData.trunkLean > 12;
 
-  // 1. Draw connecting bone lines
-  connections.forEach(([i1, i2]) => {
-    const lm1 = lm[i1];
-    const lm2 = lm[i2];
-    if (!lm1 || !lm2) return;
+  const baseColor = '#00e5ff';
+  const leftLegColor = isLeftKneeError ? '#ef4444' : baseColor;
+  const rightLegColor = isRightKneeError ? '#ef4444' : baseColor;
+  const trunkColor = isTrunkError ? '#f59e0b' : baseColor;
 
-    // Filter out bone if EITHER endpoint has low detection confidence to prevent rogue lines outside the body
-    if ((lm1.visibility !== undefined && lm1.visibility < 0.35) || (lm2.visibility !== undefined && lm2.visibility < 0.35)) return;
+  // Helper: draws a tapered anatomical limb capsule between two joints
+  const drawTaperedLimb = (p1, p2, r1, r2, strokeColor, fillAlpha = 0.16) => {
+    if (!p1 || !p2) return;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) return;
 
-    const p1 = mapLandmarkToCanvas(lm1, w, h, videoElem, isMirrored);
-    const p2 = mapLandmarkToCanvas(lm2, w, h, videoElem, isMirrored);
+    const angle = Math.atan2(dy, dx);
+    const nx = -Math.sin(angle);
+    const ny = Math.cos(angle);
 
-    let boneColor = 'rgba(6, 182, 212, 0.9)';
-    let boneWidth = 3.5;
-    let shadowColor = 'rgba(6, 182, 212, 0.4)';
+    c.save();
+    c.beginPath();
+    c.moveTo(p1.x + nx * r1, p1.y + ny * r1);
+    c.lineTo(p2.x + nx * r2, p2.y + ny * r2);
+    c.arc(p2.x, p2.y, r2, angle + Math.PI / 2, angle - Math.PI / 2, true);
+    c.lineTo(p1.x - nx * r1, p1.y - ny * r1);
+    c.arc(p1.x, p1.y, r1, angle - Math.PI / 2, angle + Math.PI / 2, true);
+    c.closePath();
 
-    if ((i1 === POSE_LANDMARKS.LEFT_KNEE || i2 === POSE_LANDMARKS.LEFT_KNEE) && isLeftKneeError) {
-      boneColor = '#ef4444';
-      boneWidth = 4.5;
-      shadowColor = 'rgba(239, 68, 68, 0.6)';
-    } else if ((i1 === POSE_LANDMARKS.RIGHT_KNEE || i2 === POSE_LANDMARKS.RIGHT_KNEE) && isRightKneeError) {
-      boneColor = '#ef4444';
-      boneWidth = 4.5;
-      shadowColor = 'rgba(239, 68, 68, 0.6)';
-    } else if ((i1 === POSE_LANDMARKS.LEFT_SHOULDER && i2 === POSE_LANDMARKS.LEFT_HIP) && isTrunkError) {
-      boneColor = '#f59e0b';
-      shadowColor = 'rgba(245, 158, 11, 0.5)';
-    } else if ((i1 === POSE_LANDMARKS.RIGHT_SHOULDER && i2 === POSE_LANDMARKS.RIGHT_HIP) && isTrunkError) {
-      boneColor = '#f59e0b';
-      shadowColor = 'rgba(245, 158, 11, 0.5)';
-    }
+    c.fillStyle = strokeColor === '#ef4444'
+      ? `rgba(239, 68, 68, ${fillAlpha + 0.08})`
+      : strokeColor === '#f59e0b'
+        ? `rgba(245, 158, 11, ${fillAlpha})`
+        : `rgba(0, 229, 255, ${fillAlpha})`;
+    c.strokeStyle = strokeColor;
+    c.lineWidth = 1.8;
+    c.fill();
+    c.stroke();
 
-    c.shadowColor = shadowColor;
-    c.shadowBlur = 6;
-    c.strokeStyle = boneColor;
-    c.lineWidth = boneWidth;
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
+    // Inner bone axis line
+    c.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    c.lineWidth = 1.2;
     c.beginPath();
     c.moveTo(p1.x, p1.y);
     c.lineTo(p2.x, p2.y);
     c.stroke();
-  });
+    c.restore();
+  };
 
-  c.shadowBlur = 0;
+  // Scale limb thickness proportionally to torso height
+  const lShoulder = pt(POSE_LANDMARKS.LEFT_SHOULDER);
+  const rShoulder = pt(POSE_LANDMARKS.RIGHT_SHOULDER);
+  const lHip = pt(POSE_LANDMARKS.LEFT_HIP);
+  const rHip = pt(POSE_LANDMARKS.RIGHT_HIP);
 
-  // 2. Draw ALL 33 Joint Points Clearly & Aesthetically
-  lm.forEach((pt, idx) => {
-    if (idx > 32 || !pt) return;
-    if (pt.visibility !== undefined && pt.visibility < 0.3) return;
+  let scaleUnit = 10;
+  if (lShoulder && rShoulder && lHip && rHip) {
+    const midSY = (lShoulder.y + rShoulder.y) / 2;
+    const midHY = (lHip.y + rHip.y) / 2;
+    scaleUnit = Math.max(5, Math.min(18, Math.abs(midHY - midSY) * 0.095));
+  }
 
-    const p = mapLandmarkToCanvas(pt, w, h, videoElem, isMirrored);
-
-    const isMajorJoint = [
-      POSE_LANDMARKS.NOSE,
-      POSE_LANDMARKS.LEFT_SHOULDER, POSE_LANDMARKS.RIGHT_SHOULDER,
-      POSE_LANDMARKS.LEFT_ELBOW, POSE_LANDMARKS.RIGHT_ELBOW,
-      POSE_LANDMARKS.LEFT_WRIST, POSE_LANDMARKS.RIGHT_WRIST,
-      POSE_LANDMARKS.LEFT_HIP, POSE_LANDMARKS.RIGHT_HIP,
-      POSE_LANDMARKS.LEFT_KNEE, POSE_LANDMARKS.RIGHT_KNEE,
-      POSE_LANDMARKS.LEFT_ANKLE, POSE_LANDMARKS.RIGHT_ANKLE
-    ].includes(idx);
-
-    const isFlawedJoint = (idx === POSE_LANDMARKS.LEFT_KNEE && isLeftKneeError) ||
-                         (idx === POSE_LANDMARKS.RIGHT_KNEE && isRightKneeError);
-
-    const dotRadius = isMajorJoint ? 5.5 : 3.5;
-    const haloRadius = isMajorJoint ? 9.0 : 5.5;
-    const primaryColor = isFlawedJoint ? '#ef4444' : '#06b6d4';
-    const haloColor = isFlawedJoint ? 'rgba(239, 68, 68, 0.45)' : 'rgba(6, 182, 212, 0.35)';
-
-    // Outer glow halo
-    c.fillStyle = haloColor;
+  // 1. Torso / Ribcage & Spine
+  if (lShoulder && rShoulder && lHip && rHip) {
+    c.save();
     c.beginPath();
-    c.arc(p.x, p.y, haloRadius, 0, 2 * Math.PI);
-    c.fill();
-
-    // Primary ring
-    c.strokeStyle = primaryColor;
+    c.moveTo(lShoulder.x, lShoulder.y);
+    c.lineTo(rShoulder.x, rShoulder.y);
+    c.lineTo(rHip.x, rHip.y);
+    c.lineTo(lHip.x, lHip.y);
+    c.closePath();
+    c.fillStyle = isTrunkError ? 'rgba(245, 158, 11, 0.14)' : 'rgba(0, 229, 255, 0.10)';
+    c.strokeStyle = trunkColor;
     c.lineWidth = 2;
-    c.beginPath();
-    c.arc(p.x, p.y, dotRadius + 1.5, 0, 2 * Math.PI);
+    c.fill();
     c.stroke();
 
-    // Solid white center core
-    c.fillStyle = '#ffffff';
+    // Spinal column centerline
+    const midS = { x: (lShoulder.x + rShoulder.x) / 2, y: (lShoulder.y + rShoulder.y) / 2 };
+    const midH = { x: (lHip.x + rHip.x) / 2, y: (lHip.y + rHip.y) / 2 };
+    c.setLineDash([4, 3]);
+    c.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    c.lineWidth = 1.5;
     c.beginPath();
-    c.arc(p.x, p.y, dotRadius, 0, 2 * Math.PI);
+    c.moveTo(midS.x, midS.y);
+    c.lineTo(midH.x, midH.y);
+    c.stroke();
+    c.setLineDash([]);
+    c.restore();
+
+    // 2. Neck & Anatomical Head Silhouette (replaces face dots)
+    const nose = pt(POSE_LANDMARKS.NOSE);
+    const lEar = pt(POSE_LANDMARKS.LEFT_EAR);
+    const rEar = pt(POSE_LANDMARKS.RIGHT_EAR);
+    const headCenter = lEar && rEar
+      ? { x: (lEar.x + rEar.x) / 2, y: (lEar.y + rEar.y) / 2 - scaleUnit * 0.3 }
+      : nose
+        ? { x: nose.x, y: nose.y - scaleUnit * 0.4 }
+        : null;
+
+    if (headCenter) {
+      drawTaperedLimb(midS, headCenter, scaleUnit * 0.45, scaleUnit * 0.35, trunkColor, 0.14);
+      const headRx = lEar && rEar ? Math.max(scaleUnit * 1.1, Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y) * 0.58) : scaleUnit * 1.25;
+      const headRy = headRx * 1.22;
+      c.save();
+      c.beginPath();
+      c.ellipse(headCenter.x, headCenter.y, headRx, headRy, 0, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(0, 229, 255, 0.12)';
+      c.strokeStyle = trunkColor;
+      c.lineWidth = 1.8;
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // 3. Arms (Tapered Upper Arm -> Forearm -> Hand)
+  const lElbow = pt(POSE_LANDMARKS.LEFT_ELBOW);
+  const lWrist = pt(POSE_LANDMARKS.LEFT_WRIST);
+  const rElbow = pt(POSE_LANDMARKS.RIGHT_ELBOW);
+  const rWrist = pt(POSE_LANDMARKS.RIGHT_WRIST);
+
+  drawTaperedLimb(lShoulder, lElbow, scaleUnit * 0.72, scaleUnit * 0.52, baseColor);
+  drawTaperedLimb(lElbow, lWrist, scaleUnit * 0.5, scaleUnit * 0.32, baseColor);
+  drawTaperedLimb(rShoulder, rElbow, scaleUnit * 0.72, scaleUnit * 0.52, baseColor);
+  drawTaperedLimb(rElbow, rWrist, scaleUnit * 0.5, scaleUnit * 0.32, baseColor);
+
+  // 4. Legs (Tapered Thigh -> Shin -> Foot Triangle)
+  const lKnee = pt(POSE_LANDMARKS.LEFT_KNEE);
+  const lAnkle = pt(POSE_LANDMARKS.LEFT_ANKLE);
+  const lHeel = pt(POSE_LANDMARKS.LEFT_HEEL);
+  const lFoot = pt(POSE_LANDMARKS.LEFT_FOOT_INDEX);
+
+  const rKnee = pt(POSE_LANDMARKS.RIGHT_KNEE);
+  const rAnkle = pt(POSE_LANDMARKS.RIGHT_ANKLE);
+  const rHeel = pt(POSE_LANDMARKS.RIGHT_HEEL);
+  const rFoot = pt(POSE_LANDMARKS.RIGHT_FOOT_INDEX);
+
+  drawTaperedLimb(lHip, lKnee, scaleUnit * 0.95, scaleUnit * 0.62, leftLegColor, 0.2);
+  drawTaperedLimb(lKnee, lAnkle, scaleUnit * 0.6, scaleUnit * 0.36, leftLegColor, 0.2);
+  drawTaperedLimb(rHip, rKnee, scaleUnit * 0.95, scaleUnit * 0.62, rightLegColor, 0.2);
+  drawTaperedLimb(rKnee, rAnkle, scaleUnit * 0.6, scaleUnit * 0.36, rightLegColor, 0.2);
+
+  // Foot polygons
+  const drawFoot = (ankle, heel, toe, color) => {
+    if (!ankle || (!heel && !toe)) return;
+    c.save();
+    c.beginPath();
+    c.moveTo(ankle.x, ankle.y);
+    if (heel) c.lineTo(heel.x, heel.y);
+    if (toe) c.lineTo(toe.x, toe.y);
+    c.closePath();
+    c.fillStyle = color === '#ef4444' ? 'rgba(239, 68, 68, 0.28)' : 'rgba(0, 229, 255, 0.22)';
+    c.strokeStyle = color;
+    c.lineWidth = 1.6;
     c.fill();
+    c.stroke();
+    c.restore();
+  };
+  drawFoot(lAnkle, lHeel, lFoot, leftLegColor);
+  drawFoot(rAnkle, rHeel, rFoot, rightLegColor);
+
+  // 5. Clean Mechanical Pivot Rings ONLY on Primary Kinematic Joints (No noisy dots)
+  const pivots = [
+    { p: lShoulder, color: trunkColor, r: 4.5, alert: false },
+    { p: rShoulder, color: trunkColor, r: 4.5, alert: false },
+    { p: lElbow, color: baseColor, r: 3.5, alert: false },
+    { p: rElbow, color: baseColor, r: 3.5, alert: false },
+    { p: lWrist, color: baseColor, r: 3, alert: false },
+    { p: rWrist, color: baseColor, r: 3, alert: false },
+    { p: lHip, color: leftLegColor, r: 5, alert: false },
+    { p: rHip, color: rightLegColor, r: 5, alert: false },
+    { p: lKnee, color: leftLegColor, r: 6, alert: isLeftKneeError },
+    { p: rKnee, color: rightLegColor, r: 6, alert: isRightKneeError },
+    { p: lAnkle, color: leftLegColor, r: 4, alert: false },
+    { p: rAnkle, color: rightLegColor, r: 4, alert: false }
+  ];
+
+  pivots.forEach(({ p, color, r, alert }) => {
+    if (!p) return;
+    c.beginPath();
+    c.arc(p.x, p.y, r, 0, Math.PI * 2);
+    c.fillStyle = '#090b0f';
+    c.fill();
+    c.strokeStyle = color;
+    c.lineWidth = alert ? 2.5 : 1.8;
+    c.stroke();
+
+    if (alert) {
+      c.beginPath();
+      c.arc(p.x, p.y, r + 4.5, 0, Math.PI * 2);
+      c.strokeStyle = 'rgba(239, 68, 68, 0.65)';
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
   });
 
   c.restore();

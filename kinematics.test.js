@@ -8,9 +8,11 @@ import {
   evaluateACLRisk,
   calculateSegmentRotation3D,
   JointVelocityTracker,
+  JumpKinematicsTracker,
   LandmarkSmoother,
   POSE_LANDMARKS
 } from './kinematics.js';
+import { ReportGenerator } from './reportGenerator.js';
 
 describe('kinematics math functions', () => {
   it('calculateAngle should compute the correct angle between 3 points', () => {
@@ -147,6 +149,64 @@ describe('kinematics math functions', () => {
     // 50 degrees over 0.5s = 100 deg/s
     expect(res.currentVelocity).toBe(100);
     expect(res.peakVelocity).toBe(100);
+  });
+
+  it('evaluateACLRisk should flag >15 deg elbow bend in cricket_bowling', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.57, y: 0.32, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.43, y: 0.32, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = { x: 0.43, y: 0.22, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_WRIST] = { x: 0.35, y: 0.14, z: 0, visibility: 0.99 }; // 45 deg bend overhead
+
+    const risk = evaluateACLRisk(landmarks, 'cricket_bowling', 'cricket');
+    expect(risk.score).toBeGreaterThan(20);
+    expect(risk.feedbacks.some(f => f.includes('Elbow bend'))).toBe(true);
+  });
+
+  it('evaluateACLRisk should evaluate wall_sprint stance extension and knee drive', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.55, y: 0.72, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.55, y: 0.88, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.45, y: 0.72, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.45, y: 0.88, z: 0, visibility: 0.99 };
+
+    const risk = evaluateACLRisk(landmarks, 'wall_sprint', 'running');
+    expect(risk.feedbacks.some(f => f.includes('Drive knee higher'))).toBe(true);
+  });
+
+  it('JumpKinematicsTracker should compute hangTimeMs, groundContactMs, and RSI', () => {
+    const tracker = new JumpKinematicsTracker();
+    const makePose = (ankleY) => {
+      const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+      lm[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.55, y: ankleY, z: 0, visibility: 0.99 };
+      lm[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.45, y: ankleY, z: 0, visibility: 0.99 };
+      return lm;
+    };
+
+    tracker.update(makePose(0.85), 1000);       // baseline
+    tracker.update(makePose(0.75), 1100);       // takeoff 1
+    const j1 = tracker.update(makePose(0.85), 1500); // landing 1 (400ms hang)
+    expect(j1.jumpCompleted).toBe(true);
+    expect(j1.hangTimeMs).toBe(400);
+
+    tracker.update(makePose(0.75), 1700);       // takeoff 2 (200ms GCT)
+    const j2 = tracker.update(makePose(0.85), 2100); // landing 2 (400ms hang)
+    expect(j2.groundContactMs).toBe(200);
+    expect(j2.rsi).toBe(2);
+  });
+
+  it('ReportGenerator.escapeHtml should sanitize XSS payloads in report metadata', () => {
+    const html = ReportGenerator.generateHTMLReport({
+      athleteName: '<script>alert(1)</script>',
+      sport: 'CRICKET',
+      exerciseName: 'Cricket Bowling'
+    });
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 });
 

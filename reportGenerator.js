@@ -4,23 +4,34 @@
  */
 
 export class ReportGenerator {
+  static escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   /**
    * Generates formatted HTML report based on selected template format: 'clinical' | 'performance' | 'patient'
    */
   static generateHTMLReport(sessionData, format = 'clinical') {
     const {
-      athleteName = 'Athlete / Patient',
-      sport = 'Basketball',
-      mode = 'ACL-Shield',
-      exerciseName = 'Drop Jump / Squat Assessment',
+      athleteName: rawAthleteName = 'Athlete / Patient',
+      sport: rawSport = 'Basketball',
+      mode: rawMode = 'ACL-Shield',
+      exerciseName: rawExerciseName = 'Drop Jump / Squat Assessment',
       durationSeconds = 0,
       totalReps = 0,
       avgRiskScore = 0,
       maxRiskScore = 0,
-      riskLevel = 'Low Risk',
+      riskLevel: rawRiskLevel = 'Low Risk',
       lessScore = 0,
       jumpHeightCm = 0,
       hangTimeMs = 0,
+      groundContactMs = 0,
+      rsi = 0,
       impactGForce = 0,
       avgValgusLeft = 180,
       avgValgusRight = 180,
@@ -28,8 +39,15 @@ export class ReportGenerator {
       avgFlexionDepth = 90,
       asymmetryIndex = 0,
       repHistory = [],
-      timestamp = new Date().toLocaleString()
+      timestamp: rawTimestamp = new Date().toLocaleString()
     } = sessionData;
+
+    const athleteName = ReportGenerator.escapeHtml(rawAthleteName);
+    const sport = ReportGenerator.escapeHtml(rawSport);
+    const mode = ReportGenerator.escapeHtml(rawMode);
+    const exerciseName = ReportGenerator.escapeHtml(rawExerciseName);
+    const riskLevel = ReportGenerator.escapeHtml(rawRiskLevel);
+    const timestamp = ReportGenerator.escapeHtml(rawTimestamp);
 
     const riskColor = maxRiskScore > 65 ? '#ef4444' : maxRiskScore > 35 ? '#f59e0b' : '#10b981';
 
@@ -87,7 +105,7 @@ export class ReportGenerator {
               <div class="card-label">VERTICAL JUMP HEIGHT</div>
               <div class="card-value" style="color: var(--purple-accent)">${jumpHeightCm || '—'} cm</div>
               <div class="card-note">${jumpHeightCm ? `${(jumpHeightCm / 2.54).toFixed(1)} inches` : 'Jump Protocol'}</div>
-              <div class="card-sub-stats">Hang Time: ${hangTimeMs || '—'} ms</div>
+              <div class="card-sub-stats">Hang: ${hangTimeMs || '—'} ms${groundContactMs ? ` • GCT: ${groundContactMs} ms • RSI: ${rsi}` : ''}</div>
             </div>
 
             <div class="summary-card" style="border-top: 4px solid var(--cyan-primary)">

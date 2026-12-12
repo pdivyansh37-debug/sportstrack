@@ -1457,9 +1457,11 @@ function updateExerciseDropdown() {
   if (state.currentMode === 'shield') {
     exercises = [
       { id: 'squat', name: 'Deep Squat Alignment' },
+      { id: 'lunge', name: 'Dynamic Forward Lunge' },
       { id: 'drop_jump', name: 'Drop Vertical Jump (DVJ & LESS)' },
       { id: 'single_leg_squat', name: 'Single-Leg Squat Stability' },
-      { id: 'lunge', name: 'Dynamic Forward Lunge' }
+      { id: 'cricket_bowling', name: 'Cricket Bowling Action' },
+      { id: 'wall_sprint', name: 'Pro Wall Sprint & Drive' }
     ];
   } else {
     if (state.abilityProfile === 'seated') {
@@ -2248,6 +2250,9 @@ function logTelemetry(riskData, repData) {
       trunkLean: riskData.trunkLean
     };
     state.telemetryLogs.push(sample);
+    if (state.telemetryLogs.length > 2000) {
+      state.telemetryLogs.shift();
+    }
 
     if (telemetryChart) {
       if (telemetryChart.data.labels.length > 25) {
@@ -2478,16 +2483,37 @@ function updateFPS() {
 /**
  * Shows Clinical Biomechanical Report Modal
  */
-function showBiomechanicalReport() {
+function buildSessionReportData() {
   const athlete = athleteManager.getActiveAthlete();
   const avgRisk = state.riskCount > 0 ? Math.round(state.riskSum / state.riskCount) : 0;
   const duration = Math.round((Date.now() - state.sessionStartTime) / 1000);
+  const logs = state.telemetryLogs;
 
-  const reportData = {
+  let avgValgusLeft = parseInt(elements.valgusLeftVal?.textContent || 180, 10) || 180;
+  let avgValgusRight = parseInt(elements.valgusRightVal?.textContent || 180, 10) || 180;
+  let avgFlexionDepth = parseInt(elements.flexionDepthVal?.textContent || 180, 10) || 180;
+  let asymmetryIndex = parseInt(elements.asymmetryVal?.textContent || 0, 10) || 0;
+  let maxValgusCollapse = Math.max(0, 180 - Math.min(avgValgusLeft, avgValgusRight));
+
+  if (logs.length > 0) {
+    const sumL = logs.reduce((s, r) => s + (r.valgusLeft ?? 180), 0);
+    const sumR = logs.reduce((s, r) => s + (r.valgusRight ?? 180), 0);
+    const sumFlex = logs.reduce((s, r) => s + (((r.flexionLeft ?? 180) + (r.flexionRight ?? 180)) / 2), 0);
+    const sumAsym = logs.reduce((s, r) => s + (r.asymmetry ?? 0), 0);
+    const minValgus = logs.reduce((m, r) => Math.min(m, r.valgusLeft ?? 180, r.valgusRight ?? 180), 180);
+
+    avgValgusLeft = Math.round(sumL / logs.length);
+    avgValgusRight = Math.round(sumR / logs.length);
+    avgFlexionDepth = Math.round(sumFlex / logs.length);
+    asymmetryIndex = Math.round(sumAsym / logs.length);
+    maxValgusCollapse = Math.max(0, 180 - minValgus);
+  }
+
+  return {
     athleteName: athlete ? athlete.name : 'Athlete / Patient',
     sport: state.currentSport.toUpperCase(),
     mode: state.currentMode === 'shield' ? 'ACL-Shield (Injury Screener)' : 'AdaptiFit (Inclusive Coach)',
-    exerciseName: elements.exerciseSelect.options[elements.exerciseSelect.selectedIndex].text,
+    exerciseName: elements.exerciseSelect?.options[elements.exerciseSelect.selectedIndex]?.text || state.exerciseId,
     durationSeconds: duration,
     totalReps: repTracker.repCount,
     avgRiskScore: avgRisk,
@@ -2495,16 +2521,22 @@ function showBiomechanicalReport() {
     riskLevel: state.maxRiskScore > 65 ? 'Severe Risk' : state.maxRiskScore > 35 ? 'Moderate Risk' : 'Low Risk',
     lessScore: state.maxLessScore,
     jumpHeightCm: state.maxJumpHeightCm,
+    hangTimeMs: jumpTracker.lastHangTimeMs || 0,
+    groundContactMs: jumpTracker.lastGroundContactMs || 0,
+    rsi: jumpTracker.lastRsi || 0,
     impactGForce: state.maxImpactGForce,
-    avgValgusLeft: elements.valgusLeftVal.textContent.replace('°', ''),
-    avgValgusRight: elements.valgusRightVal.textContent.replace('°', ''),
-    maxValgusCollapse: Math.max(0, 180 - parseInt(elements.valgusLeftVal.textContent || 180)),
-    avgFlexionDepth: elements.flexionDepthVal.textContent.replace('°', ''),
-    asymmetryIndex: elements.asymmetryVal.textContent.replace('%', ''),
+    avgValgusLeft,
+    avgValgusRight,
+    maxValgusCollapse,
+    avgFlexionDepth,
+    asymmetryIndex,
     repHistory: repTracker.repHistory,
     timestamp: new Date().toLocaleString()
   };
+}
 
+function showBiomechanicalReport() {
+  const reportData = buildSessionReportData();
   athleteManager.saveSessionToActiveAthlete(reportData);
 
   const reportHTML = ReportGenerator.generateHTMLReport(reportData, state.reportFormat);
@@ -2529,6 +2561,7 @@ function resetSession() {
   state.neutralOffsetValgusR = 0;
   landmarkSmoother.reset();
   repTracker.reset();
+  jumpTracker.reset();
   velocityTracker.reset();
   jointTrails.leftKnee = [];
   jointTrails.rightKnee = [];

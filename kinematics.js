@@ -26,6 +26,15 @@ export const POSE_LANDMARKS = {
 
 // Sports-Specific Biomechanical Risk Weightings
 export const SPORTS_PROFILES = {
+  cricket: {
+    name: 'Cricket',
+    icon: '🏏',
+    valgusWeight: 1.25,      // Front-foot brace & knee valgus on delivery
+    landingWeight: 1.3,      // High-impulse front-foot plant
+    asymmetryWeight: 1.2,
+    trunkWeight: 1.35,       // Contralateral lumbar side-flexion stress
+    focus: 'Bowling arm extension (15°), front-knee brace & lumbar trunk crunch'
+  },
   basketball: {
     name: 'Basketball',
     icon: '🏀',
@@ -465,6 +474,40 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       valgusPenalty += 12 * profile.valgusWeight;
       feedbacks.push(`[${profile.name}] Knee cave at bottom of squat. Engage abduction muscles.`);
     }
+  } else if (exerciseType === 'cricket_bowling') {
+    // 1. ICC 15° Bowling Arm Elbow Extension Check (when arm is overhead)
+    const rElbow = landmarks[POSE_LANDMARKS.RIGHT_ELBOW];
+    const rWrist = landmarks[POSE_LANDMARKS.RIGHT_WRIST];
+    if (rShoulder && rElbow && rWrist && rWrist.y < rShoulder.y) {
+      const elbowAngle = calculateAngle2D(rShoulder, rElbow, rWrist);
+      const elbowFlex = Math.max(0, 180 - elbowAngle);
+      if (elbowFlex > 15) {
+        flexionPenalty += 25;
+        feedbacks.push(`[Cricket Bowling] Elbow bend ${Math.round(elbowFlex)}° (>15° limit). Keep bowling arm straight through release.`);
+      }
+    }
+    // 2. Front-Knee Brace Stability (Left leg plant)
+    if (leftFlexion < 145) {
+      flexionPenalty += 18 * profile.landingWeight;
+      feedbacks.push(`[Cricket Bowling] Front-knee collapse (${Math.round(leftFlexion)}°). Brace front leg stiffer at impact.`);
+    }
+    // 3. Lumbar Lateral Trunk Crunch
+    if (trunkLean > 18) {
+      trunkPenalty += 15 * profile.trunkWeight;
+      feedbacks.push(`[Cricket Bowling] Excessive lateral trunk crunch (${trunkLean}°). High lumbar stress risk.`);
+    }
+  } else if (exerciseType === 'wall_sprint') {
+    // Pro Wall Sprint: High-knee drive (<95°) + Stance leg triple-extension (>155°)
+    const leadKnee = Math.min(leftFlexion, rightFlexion);
+    const stanceKnee = Math.max(leftFlexion, rightFlexion);
+    if (stanceKnee < 145) {
+      flexionPenalty += 16 * profile.landingWeight;
+      feedbacks.push(`[Wall Sprint] Incomplete stance extension (${Math.round(stanceKnee)}°). Push hard through the ground.`);
+    }
+    if (leadKnee > 125) {
+      flexionPenalty += 10;
+      feedbacks.push(`[Wall Sprint] Drive knee higher toward hip level for explosive sprint mechanics.`);
+    }
   }
 
   // 3. Asymmetry Penalty
@@ -545,15 +588,22 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
    */
   export class JumpKinematicsTracker {
     constructor() {
+      this.reset();
+    }
+
+    reset() {
       this.inFlight = false;
       this.takeoffTime = null;
+      this.lastLandingTime = null;
       this.lastJumpHeightCm = 0;
       this.lastHangTimeMs = 0;
+      this.lastGroundContactMs = 0;
+      this.lastRsi = 0;
       this.lastImpactGForce = 0;
       this.baselineAnkleY = null;
     }
 
-    update(landmarks) {
+    update(landmarks, nowMs = performance.now()) {
       if (!landmarks || landmarks.length < 33) return null;
 
       const lAnkle = landmarks[POSE_LANDMARKS.LEFT_ANKLE];
@@ -573,15 +623,22 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       }
 
       const elevation = this.baselineAnkleY - currentAnkleY; // positive when airborne
-      const now = performance.now();
+      const now = nowMs;
 
       if (!this.inFlight && elevation > 0.045) {
-        // Takeoff detected
+        // Takeoff detected -> compute Ground Contact Time if we had a prior landing
+        if (this.lastLandingTime) {
+          const gct = Math.round(now - this.lastLandingTime);
+          if (gct > 80 && gct < 1500) {
+            this.lastGroundContactMs = gct;
+          }
+        }
         this.inFlight = true;
         this.takeoffTime = now;
       } else if (this.inFlight && elevation < 0.015) {
         // Landing detected
         this.inFlight = false;
+        this.lastLandingTime = now;
         if (this.takeoffTime) {
           const hangTimeMs = Math.round(now - this.takeoffTime);
           if (hangTimeMs > 120 && hangTimeMs < 1200) { // realistic jump filter
@@ -590,12 +647,18 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
             // Jump Height h = 1/8 * g * t^2
             const heightMeters = 0.5 * 9.81 * Math.pow(hangTimeSec / 2, 2);
             this.lastJumpHeightCm = Math.round(heightMeters * 100 * 10) / 10;
+            // Reactive Strength Index (Flight Time / Ground Contact Time)
+            this.lastRsi = this.lastGroundContactMs > 0
+              ? Number((hangTimeMs / this.lastGroundContactMs).toFixed(2))
+              : 0;
             // Estimated peak ground impact G-force
             this.lastImpactGForce = (Math.sqrt(2 * 9.81 * Math.max(0.1, heightMeters)) / 0.08 / 9.81).toFixed(1);
 
             return {
               jumpCompleted: true,
               hangTimeMs: this.lastHangTimeMs,
+              groundContactMs: this.lastGroundContactMs,
+              rsi: this.lastRsi,
               jumpHeightCm: this.lastJumpHeightCm,
               jumpHeightInches: (this.lastJumpHeightCm / 2.54).toFixed(1),
               impactGForce: this.lastImpactGForce
@@ -608,6 +671,8 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
         inFlight: this.inFlight,
         jumpHeightCm: this.lastJumpHeightCm,
         hangTimeMs: this.lastHangTimeMs,
+        groundContactMs: this.lastGroundContactMs,
+        rsi: this.lastRsi,
         impactGForce: this.lastImpactGForce
       };
     }
@@ -678,6 +743,63 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       }
 
       switch (this.exerciseId) {
+        case 'cricket_bowling': {
+          // Track overhead release -> follow-through delivery cycles
+          const isOverhead = rWrist && rShoulder && rWrist.y < rShoulder.y - 0.04;
+          const isFollowThrough = rWrist && rHip && rWrist.y > rHip.y - 0.05;
+          this.currentROM = rWrist && rShoulder
+            ? Math.min(100, Math.max(0, Math.round(((rShoulder.y + 0.25 - rWrist.y) / 0.45) * 100)))
+            : 0;
+
+          if (this.currentPhase === 'IDLE' && isOverhead) {
+            this.currentPhase = 'RELEASE';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'RELEASE' && isFollowThrough) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Cricket Bowling',
+              minFlexion: Math.round(riskData ? riskData.flexionLeft : 165),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
+              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
+        case 'wall_sprint': {
+          // Track alternating high-knee drive cycles
+          const leftKnee = calculateKneeFlexion(lHip, lKnee, lAnkle);
+          const rightKnee = calculateKneeFlexion(rHip, rKnee, rAnkle);
+          const leadKnee = Math.min(leftKnee, rightKnee);
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((170 - leadKnee) / 85) * 100)));
+
+          if (this.currentPhase === 'IDLE' && leadKnee < 115) {
+            this.currentPhase = 'DRIVE';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'DRIVE' && leadKnee > 145) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Wall Sprint',
+              minFlexion: Math.round(leadKnee),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
+              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
         case 'squat':
         case 'drop_jump':
         case 'single_leg_squat':
@@ -1039,6 +1161,94 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
           landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = { x: 0.41 - elbowXOffset, y: elbowY, z: 0, visibility: 0.99 };
           landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.58, y: wristY, z: 0, visibility: 0.99 };
           landmarks[POSE_LANDMARKS.RIGHT_WRIST] = { x: 0.42, y: wristY, z: 0, visibility: 0.99 };
+          break;
+        }
+
+        // 5b. Cricket Bowling Action (Delivery Stride + Overhead Bowling Arm + Front-Leg Brace)
+        case 'cricket_bowling': {
+          const armAngle = t * 1.4;
+          const isRelease = Math.sin(armAngle) < -0.2;
+          const trunkTiltX = introduceValgusFlaw ? 0.09 : 0.03;
+
+          landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.57 + trunkTiltX, y: shoulderY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.43 + trunkTiltX, y: shoulderY + 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: hipY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: hipY, z: 0, visibility: 0.99 };
+
+          // Front Plant Leg (Left) & Back Leg (Right)
+          const frontKneeDrop = introduceValgusFlaw && isRelease ? 0.06 : 0.01;
+          const frontValgusX = introduceValgusFlaw && isRelease ? -0.05 : 0;
+          landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.59 + frontValgusX, y: (hipY + ankleBaseY) / 2 + frontKneeDrop, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.60, y: ankleBaseY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.41, y: (hipY + ankleBaseY) / 2 + 0.03, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.37, y: ankleBaseY - 0.02, z: 0, visibility: 0.99 };
+
+          // Non-bowling front arm (Left) pulls down
+          landmarks[POSE_LANDMARKS.LEFT_ELBOW] = { x: 0.63, y: shoulderY + 0.09, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.60, y: shoulderY + 0.17, z: 0, visibility: 0.99 };
+
+          // Bowling arm (Right) rotates overhead
+          const rSh = landmarks[POSE_LANDMARKS.RIGHT_SHOULDER];
+          const elbowDist = 0.11;
+          const wristDist = 0.22;
+          const bendOffset = introduceValgusFlaw && isRelease ? 0.55 : 0.05;
+          landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = {
+            x: rSh.x + Math.cos(armAngle) * elbowDist,
+            y: rSh.y + Math.sin(armAngle) * elbowDist,
+            z: 0,
+            visibility: 0.99
+          };
+          landmarks[POSE_LANDMARKS.RIGHT_WRIST] = {
+            x: rSh.x + Math.cos(armAngle + bendOffset) * wristDist,
+            y: rSh.y + Math.sin(armAngle + bendOffset) * wristDist,
+            z: 0,
+            visibility: 0.99
+          };
+          break;
+        }
+
+        // 5c. Pro Wall Sprint / Acceleration Drive (Alternating High-Knee Pistons)
+        case 'wall_sprint': {
+          const driveCycle = Math.sin(t * 1.8);
+          const leftDrive = Math.max(0, driveCycle);
+          const rightDrive = Math.max(0, -driveCycle);
+
+          landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.59, y: shoulderY + 0.03, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.45, y: shoulderY + 0.03, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.54, y: hipY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.44, y: hipY, z: 0, visibility: 0.99 };
+
+          // Hands braced forward on wall
+          landmarks[POSE_LANDMARKS.LEFT_ELBOW] = { x: 0.63, y: shoulderY + 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = { x: 0.49, y: shoulderY + 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.68, y: shoulderY - 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_WRIST] = { x: 0.54, y: shoulderY - 0.02, z: 0, visibility: 0.99 };
+
+          const valgusShift = introduceValgusFlaw ? -0.05 : 0;
+          landmarks[POSE_LANDMARKS.LEFT_KNEE] = {
+            x: 0.56 + (leftDrive > 0.3 ? valgusShift : 0),
+            y: (hipY + ankleBaseY) / 2 - leftDrive * 0.14,
+            z: 0,
+            visibility: 0.99
+          };
+          landmarks[POSE_LANDMARKS.LEFT_ANKLE] = {
+            x: 0.55,
+            y: ankleBaseY - leftDrive * 0.15,
+            z: 0,
+            visibility: 0.99
+          };
+          landmarks[POSE_LANDMARKS.RIGHT_KNEE] = {
+            x: 0.44,
+            y: (hipY + ankleBaseY) / 2 - rightDrive * 0.14,
+            z: 0,
+            visibility: 0.99
+          };
+          landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = {
+            x: 0.43,
+            y: ankleBaseY - rightDrive * 0.15,
+            z: 0,
+            visibility: 0.99
+          };
           break;
         }
 
