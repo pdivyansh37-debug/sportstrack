@@ -273,9 +273,13 @@ export function drawBiomechanicalSkeleton(c, w, h, lm, riskData, videoElem, isMi
         : null;
 
     if (headCenter) {
-      drawTaperedLimb(midS, headCenter, scaleUnit * 0.45, scaleUnit * 0.35, trunkColor, 0.14);
-      const headRx = lEar && rEar ? Math.max(scaleUnit * 1.1, Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y) * 0.58) : scaleUnit * 1.25;
-      const headRy = headRx * 1.22;
+      const earDist = lEar && rEar ? Math.hypot(lEar.x - rEar.x, lEar.y - rEar.y) * 0.48 : scaleUnit * 0.9;
+      const headRx = Math.max(scaleUnit * 0.75, Math.min(scaleUnit * 1.15, earDist));
+      const headRy = headRx * 1.18;
+      const neckTop = { x: headCenter.x, y: Math.min(midS.y, headCenter.y + headRy * 0.75) };
+
+      drawTaperedLimb(midS, neckTop, scaleUnit * 0.42, scaleUnit * 0.34, trunkColor, 0.14);
+
       c.save();
       c.beginPath();
       c.ellipse(headCenter.x, headCenter.y, headRx, headRy, 0, 0, Math.PI * 2);

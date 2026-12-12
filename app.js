@@ -186,6 +186,7 @@ const elements = {
   loadCompareBBtn: document.getElementById('loadCompareBBtn'),
   compareInputA: document.getElementById('compareInputA'),
   compareInputB: document.getElementById('compareInputB'),
+  recordClipBtn: document.getElementById('recordClipBtn'),
   toggleDigitalTwinBtn: document.getElementById('toggleDigitalTwin'),
   annotateBtns: document.querySelectorAll('.annotate-btn[data-tool]'),
   undoAnnotateBtn: document.getElementById('undoAnnotateBtn'),
@@ -794,6 +795,7 @@ function setupEventListeners() {
   setupScrubberControls();
   setupCompareControls();
   setupAnnotationTools();
+  setupVideoRecorder();
   setupSettingsControls();
 
   if (elements.toggleDigitalTwinBtn) {
@@ -1378,6 +1380,114 @@ function setupCompareControls() {
 
   bindCompareLoader(elements.loadCompareABtn, elements.compareInputA, elements.compareVideoA, true);
   bindCompareLoader(elements.loadCompareBBtn, elements.compareInputB, elements.compareVideoB, false);
+}
+
+let mediaRecorderInstance = null;
+let recordedChunks = [];
+let isRecordingVideo = false;
+let recordCompositeCanvas = null;
+let recordCompositeCtx = null;
+let recordAnimationId = null;
+
+function stopVideoRecording() {
+  isRecordingVideo = false;
+  if (recordAnimationId) {
+    cancelAnimationFrame(recordAnimationId);
+    recordAnimationId = null;
+  }
+  if (mediaRecorderInstance && mediaRecorderInstance.state !== 'inactive') {
+    try { mediaRecorderInstance.stop(); } catch (e) {}
+  }
+  if (elements.recordClipBtn) {
+    elements.recordClipBtn.classList.remove('recording');
+    elements.recordClipBtn.textContent = 'REC Video';
+  }
+}
+
+function setupVideoRecorder() {
+  if (!elements.recordClipBtn) return;
+
+  elements.recordClipBtn.addEventListener('click', () => {
+    if (isRecordingVideo) {
+      stopVideoRecording();
+      return;
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+      alert('Video recording is not supported in this browser.');
+      return;
+    }
+
+    const w = Math.max(640, elements.overlay?.width || 1280);
+    const h = Math.max(360, elements.overlay?.height || 720);
+
+    if (!recordCompositeCanvas) {
+      recordCompositeCanvas = document.createElement('canvas');
+      recordCompositeCtx = recordCompositeCanvas.getContext('2d');
+    }
+    recordCompositeCanvas.width = w;
+    recordCompositeCanvas.height = h;
+
+    const drawCompositeFrame = () => {
+      if (!isRecordingVideo) return;
+      const rc = recordCompositeCtx;
+      rc.clearRect(0, 0, w, h);
+
+      if (state.videoSource === 'demo' || state.digitalTwinMode) {
+        if (elements.backgroundCanvas) rc.drawImage(elements.backgroundCanvas, 0, 0, w, h);
+      } else {
+        const vid = state.videoSource === 'camera' ? elements.webcam : elements.videoUploadPlayer;
+        if (vid && vid.readyState >= 2) {
+          rc.save();
+          if (state.videoSource === 'camera' && state.isMirrored) {
+            rc.translate(w, 0);
+            rc.scale(-1, 1);
+          }
+          rc.drawImage(vid, 0, 0, w, h);
+          rc.restore();
+        } else {
+          rc.fillStyle = '#090b0f';
+          rc.fillRect(0, 0, w, h);
+        }
+      }
+
+      if (elements.overlay) rc.drawImage(elements.overlay, 0, 0, w, h);
+      if (elements.annotationCanvas) rc.drawImage(elements.annotationCanvas, 0, 0, w, h);
+
+      recordAnimationId = requestAnimationFrame(drawCompositeFrame);
+    };
+
+    const stream = recordCompositeCanvas.captureStream(30);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm';
+
+    recordedChunks = [];
+    mediaRecorderInstance = new MediaRecorder(stream, { mimeType });
+    mediaRecorderInstance.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+    mediaRecorderInstance.onstop = () => {
+      if (recordedChunks.length === 0) return;
+      const blob = new Blob(recordedChunks, { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ACL_Shield_${state.currentSport}_${state.exerciseId}_${Date.now()}.webm`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      voiceCoach.speak('Recorded video saved');
+    };
+
+    isRecordingVideo = true;
+    mediaRecorderInstance.start(200);
+    elements.recordClipBtn.classList.add('recording');
+    elements.recordClipBtn.textContent = 'STOP & SAVE';
+    drawCompositeFrame();
+    voiceCoach.speak('Recording started');
+  });
 }
 
 function setupAnnotationTools() {
