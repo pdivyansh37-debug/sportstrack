@@ -9,10 +9,13 @@ import {
   calculateSegmentRotation3D,
   JointVelocityTracker,
   JumpKinematicsTracker,
+  RepetitionTracker,
   LandmarkSmoother,
   POSE_LANDMARKS
 } from './kinematics.js';
 import { ReportGenerator } from './reportGenerator.js';
+import { AuthManager } from './auth.js';
+import { AlertManager } from './alertManager.js';
 
 describe('kinematics math functions', () => {
   it('calculateAngle should compute the correct angle between 3 points', () => {
@@ -47,15 +50,16 @@ describe('kinematics math functions', () => {
   });
 
   it('calculateTrunkLean should compute correct lean angle relative to vertical', () => {
-    const landmarks = {};
-    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: -1, y: 0 };
-    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 1, y: 0 };
-    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: -1, y: 2 };
-    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 1, y: 2 };
+    const lShoulder = { x: -1, y: 0 };
+    const rShoulder = { x: 1, y: 0 };
+    const lHip = { x: -1, y: 2 };
+    const rHip = { x: 1, y: 2 };
 
     // Mid shoulder = (0,0), mid hip = (0,2). Vertical line, lean should be 0.
-    const lean = calculateTrunkLean(landmarks);
-    expect(lean).toBeCloseTo(0, 0);
+    expect(calculateTrunkLean(lShoulder, rShoulder, lHip, rHip)).toBeCloseTo(0, 0);
+
+    // Tilted shoulders: midShoulder=(2,0), midHip=(0,2) -> 45 degrees
+    expect(calculateTrunkLean({ x: 1, y: 0 }, { x: 3, y: 0 }, lHip, rHip)).toBeCloseTo(45, 0);
   });
 
   it('calculateAsymmetry should correctly evaluate asymmetric distribution', () => {
@@ -207,6 +211,42 @@ describe('kinematics math functions', () => {
     });
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('ReportGenerator should include RTS Readiness and reject unsafe snapshot URLs', () => {
+    const html = ReportGenerator.generateHTMLReport({
+      maxRiskScore: 10,
+      asymmetryIndex: 5,
+      lessScore: 1,
+      peakSnapshotUrl: 'javascript:alert(1)'
+    });
+    expect(html).toContain('CLEARED FOR SPORT');
+    expect(html).not.toContain('javascript:alert(1)');
+  });
+
+  it('AuthManager should hash passwords and validate signUp/signIn', () => {
+    const auth = new AuthManager();
+    const user = auth.signUp('Test Coach', 'coach@example.com', 'secret123', 'Coach', 'cricket');
+    expect(user.email).toBe('coach@example.com');
+    const stored = auth.registeredUsers.find(u => u.email === 'coach@example.com');
+    expect(stored.password).toBeUndefined();
+    expect(stored.passwordHash).toBeTruthy();
+
+    expect(() => auth.signInWithCredentials('coach@example.com', 'wrongpass')).toThrow();
+    const signedIn = auth.signInWithCredentials('coach@example.com', 'secret123');
+    expect(signedIn.name).toBe('Test Coach');
+  });
+
+  it('AlertManager should trigger on threshold breach and respect cooldown', () => {
+    const mgr = new AlertManager();
+    mgr.settings.enableDesktopNotifications = false;
+    mgr.settings.enableWebhook = false;
+    mgr.settings.riskThreshold = 60;
+
+    expect(mgr.processTelemetry({ score: 40, feedbacks: [] }, { name: 'A' }, 'Squat')).toBeNull();
+    const first = mgr.processTelemetry({ score: 75, level: 'High Risk', feedbacks: ['Knee cave'] }, { name: 'A' }, 'Squat');
+    expect(first).not.toBeNull();
+    expect(mgr.processTelemetry({ score: 80, level: 'Severe Risk', feedbacks: ['Knee cave'] }, { name: 'A' }, 'Squat')).toBeNull();
   });
 });
 

@@ -57,6 +57,20 @@ export class AuthManager {
   /**
    * Load registered accounts database from localStorage
    */
+  hashPassword(password, salt = 'acl_shield_v1') {
+    const input = `${salt}:${password}`;
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  }
+
   loadRegisteredUsers() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -68,12 +82,14 @@ export class AuthManager {
     }
     
     // Seed with a default demonstration user
+    const defaultSalt = 'usr_demo_1';
     const defaultUsers = [
       {
         id: 'usr_demo_1',
         name: 'Dr. Marcus Vance',
         email: 'marcus.vance@sportsbiomechanics.io',
-        password: 'password123',
+        passwordSalt: defaultSalt,
+        passwordHash: this.hashPassword('password123', defaultSalt),
         role: 'Biomechanist / Head Coach',
         sport: 'basketball',
         provider: 'local',
@@ -280,9 +296,21 @@ export class AuthManager {
       throw new Error('Please enter your password.');
     }
 
-    const existingUser = this.registeredUsers.find(
-      u => u.email.toLowerCase() === cleanEmail && u.password === cleanPass
-    );
+    const existingUser = this.registeredUsers.find((u) => {
+      if (u.email.toLowerCase() !== cleanEmail) return false;
+      if (u.passwordHash) {
+        return u.passwordHash === this.hashPassword(cleanPass, u.passwordSalt || u.id);
+      }
+      // Migrate legacy plaintext entry if present
+      if (u.password === cleanPass) {
+        u.passwordSalt = u.id || 'acl_shield_v1';
+        u.passwordHash = this.hashPassword(cleanPass, u.passwordSalt);
+        delete u.password;
+        this.saveRegisteredUsers(this.registeredUsers);
+        return true;
+      }
+      return false;
+    });
 
     if (!existingUser) {
       throw new Error('Invalid email or password. Please verify credentials or create an account.');
@@ -325,11 +353,13 @@ export class AuthManager {
       throw new Error('An account with this email address already exists. Please sign in.');
     }
 
+    const userId = 'usr_' + Date.now();
     const newUser = {
-      id: 'usr_' + Date.now(),
+      id: userId,
       name: cleanName,
       email: cleanEmail,
-      password: cleanPass,
+      passwordSalt: userId,
+      passwordHash: this.hashPassword(cleanPass, userId),
       role: role || 'Athlete / Coach',
       sport: sport || 'basketball',
       avatarUrl: '',

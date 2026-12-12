@@ -38,9 +38,15 @@ export class ReportGenerator {
       maxValgusCollapse = 0,
       avgFlexionDepth = 90,
       asymmetryIndex = 0,
+      peakSnapshotUrl = '',
       repHistory = [],
       timestamp: rawTimestamp = new Date().toLocaleString()
     } = sessionData;
+
+    const rtsReadiness = Math.max(0, Math.min(100, Math.round(100 - (Number(maxRiskScore) || 0) * 0.65 - (Number(asymmetryIndex) || 0) * 0.25 - (Number(lessScore) || 0) * 1.5)));
+    const rtsTier = rtsReadiness >= 85 ? 'CLEARED FOR SPORT' : rtsReadiness >= 65 ? 'SUPERVISED PROGRESSION' : 'RESTRICTED / REHAB';
+    const rtsColor = rtsReadiness >= 85 ? '#22c55e' : rtsReadiness >= 65 ? '#f59e0b' : '#ef4444';
+    const safeSnapshotUrl = typeof peakSnapshotUrl === 'string' && peakSnapshotUrl.startsWith('data:image/') ? peakSnapshotUrl : '';
 
     const athleteName = ReportGenerator.escapeHtml(rawAthleteName);
     const sport = ReportGenerator.escapeHtml(rawSport);
@@ -273,6 +279,22 @@ export class ReportGenerator {
             <div class="card-sub-stats"><span>${totalReps} Completed Reps</span></div>
           </div>
         </section>
+
+        <section class="report-section" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 16px; border:1px solid ${rtsColor}55; border-radius:10px; background:${rtsColor}12; margin-bottom:16px;">
+          <div>
+            <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em; color:#9ca3af;">Return-to-Sport (RTS) Readiness Index</div>
+            <div style="font-size:1.35rem; font-weight:800; color:${rtsColor};">${rtsReadiness}% — ${rtsTier}</div>
+          </div>
+          <div style="font-size:0.8rem; color:#cbd5e1; text-align:right;">
+            Composite of Peak Risk, Limb Asymmetry &amp; LESS Score
+          </div>
+        </section>
+
+        ${safeSnapshotUrl ? `
+        <section class="report-section">
+          <h3>Peak Risk Freeze-Frame Snapshot</h3>
+          <img src="${safeSnapshotUrl}" alt="Peak biomechanical risk freeze-frame" style="width:100%; max-height:260px; object-fit:contain; border-radius:8px; border:1px solid #232936; background:#090b0f;" />
+        </section>` : ''}
 
         <section class="report-section">
           <h3>Kinematic & Biomechanical Evaluation</h3>

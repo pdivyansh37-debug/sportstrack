@@ -83,6 +83,7 @@ const state = {
   maxLessScore: 0,
   maxJumpHeightCm: 0,
   maxImpactGForce: 0,
+  peakSnapshotDataUrl: '',
   
   // Performance
   fps: 0,
@@ -2073,6 +2074,7 @@ function onPoseResults(results) {
       if (state.videoSource === 'upload' && elements.videoUploadPlayer) {
         state.peakValgusTimestamp = elements.videoUploadPlayer.currentTime;
       }
+      capturePeakSnapshot();
     }
 
     if (riskData.lessScore > state.maxLessScore) {
@@ -2483,6 +2485,29 @@ function updateFPS() {
 /**
  * Shows Clinical Biomechanical Report Modal
  */
+function capturePeakSnapshot() {
+  try {
+    if (!elements.overlay || !elements.overlay.width) return;
+    const snap = document.createElement('canvas');
+    snap.width = 640;
+    snap.height = 360;
+    const sCtx = snap.getContext('2d');
+    if (elements.backgroundCanvas && state.videoSource === 'demo') {
+      sCtx.drawImage(elements.backgroundCanvas, 0, 0, 640, 360);
+    } else {
+      const vid = state.videoSource === 'camera' ? elements.webcam : state.videoSource === 'upload' ? elements.videoUploadPlayer : null;
+      if (vid && vid.readyState >= 2) {
+        sCtx.drawImage(vid, 0, 0, 640, 360);
+      } else {
+        sCtx.fillStyle = '#090b0f';
+        sCtx.fillRect(0, 0, 640, 360);
+      }
+    }
+    sCtx.drawImage(elements.overlay, 0, 0, 640, 360);
+    state.peakSnapshotDataUrl = snap.toDataURL('image/jpeg', 0.75);
+  } catch (e) {}
+}
+
 function buildSessionReportData() {
   const athlete = athleteManager.getActiveAthlete();
   const avgRisk = state.riskCount > 0 ? Math.round(state.riskSum / state.riskCount) : 0;
@@ -2530,6 +2555,7 @@ function buildSessionReportData() {
     maxValgusCollapse,
     avgFlexionDepth,
     asymmetryIndex,
+    peakSnapshotUrl: state.peakSnapshotDataUrl || '',
     repHistory: repTracker.repHistory,
     timestamp: new Date().toLocaleString()
   };
@@ -2556,6 +2582,7 @@ function resetSession() {
   state.maxLessScore = 0;
   state.maxJumpHeightCm = 0;
   state.maxImpactGForce = 0;
+  state.peakSnapshotDataUrl = '';
   state.isCalibrated = false;
   state.neutralOffsetValgusL = 0;
   state.neutralOffsetValgusR = 0;
