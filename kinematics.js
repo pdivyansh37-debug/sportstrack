@@ -26,6 +26,42 @@ export const POSE_LANDMARKS = {
 
 // Sports-Specific Biomechanical Risk Weightings
 export const SPORTS_PROFILES = {
+  strength: {
+    name: 'Powerlifting & Strength',
+    icon: '🏋️',
+    valgusWeight: 1.3,
+    landingWeight: 1.2,
+    asymmetryWeight: 1.25,
+    trunkWeight: 1.35,
+    focus: 'Squat depth, knee tracking & neutral spine under heavy load'
+  },
+  hypertrophy: {
+    name: 'Hypertrophy & Bodybuilding',
+    icon: '💪',
+    valgusWeight: 1.15,
+    landingWeight: 1.0,
+    asymmetryWeight: 1.3,
+    trunkWeight: 1.15,
+    focus: 'Full range of motion (ROM %), controlled tempo & zero momentum swing'
+  },
+  crossfit: {
+    name: 'CrossFit & Functional',
+    icon: '🔥',
+    valgusWeight: 1.25,
+    landingWeight: 1.35,
+    asymmetryWeight: 1.15,
+    trunkWeight: 1.2,
+    focus: 'Box jump shock absorption, GCT/RSI & fatigue valgus guard'
+  },
+  mobility: {
+    name: 'Gym Rehab & Mobility',
+    icon: '🧘',
+    valgusWeight: 1.0,
+    landingWeight: 1.0,
+    asymmetryWeight: 1.1,
+    trunkWeight: 1.0,
+    focus: 'Safe joint alignment, unilateral balance & progressive loading'
+  },
   cricket: {
     name: 'Cricket',
     icon: '🏏',
@@ -504,6 +540,27 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       valgusPenalty += 12 * profile.valgusWeight;
       feedbacks.push(`[${profile.name}] Knee cave at bottom of squat. Engage abduction muscles.`);
     }
+  } else if (exerciseType === 'deadlift') {
+    // Deadlift / Hip Hinge: Check torso neutral alignment & knee valgus lock
+    if (trunkLean > 28) {
+      trunkPenalty += 22 * profile.trunkWeight;
+      feedbacks.push(`[Deadlift] Excessive torso/spinal lean (${trunkLean}°). Brace lats and keep chest proud.`);
+    }
+    if (avgFlexion < 115) {
+      flexionPenalty += 12;
+      feedbacks.push(`[Deadlift] Hips sitting too low (squatting the deadlift). Hinge hips back.`);
+    }
+  } else if (exerciseType === 'bicep_curl') {
+    // Bicep Curl Isolation: Check elbow ROM & torso momentum swing
+    const lElbow = landmarks[POSE_LANDMARKS.LEFT_ELBOW];
+    const lWrist = landmarks[POSE_LANDMARKS.LEFT_WRIST];
+    if (lShoulder && lElbow && lWrist) {
+      const curlAngle = calculateAngle2D(lShoulder, lElbow, lWrist);
+      if (curlAngle > 155 && trunkLean > 10) {
+        trunkPenalty += 18;
+        feedbacks.push(`[Bicep Curl] Avoid swinging torso (${trunkLean}°) to initiate lift. Keep elbows pinned.`);
+      }
+    }
   } else if (exerciseType === 'cricket_bowling') {
     // 1. ICC 15° Bowling Arm Elbow Extension Check (when arm is overhead)
     const rElbow = landmarks[POSE_LANDMARKS.RIGHT_ELBOW];
@@ -773,6 +830,57 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       }
 
       switch (this.exerciseId) {
+        case 'deadlift': {
+          const avgKnee = (calculateKneeFlexion(lHip, lKnee, lAnkle) + calculateKneeFlexion(rHip, rKnee, rAnkle)) / 2;
+          const hipAngle = lShoulder && lHip && lKnee ? calculateAngle2D(lShoulder, lHip, lKnee) : avgKnee;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((180 - hipAngle) / 80) * 100)));
+
+          if (this.currentPhase === 'IDLE' && hipAngle < 145) {
+            this.currentPhase = 'HINGE';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'HINGE' && hipAngle > 168) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Deadlift Hinge',
+              minFlexion: Math.round(hipAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
+              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
+        case 'bicep_curl': {
+          const curlAngle = lShoulder && lElbow && lWrist ? calculateAngle2D(lShoulder, lElbow, lWrist) : 180;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((170 - curlAngle) / 115) * 100)));
+
+          if (this.currentPhase === 'IDLE' && curlAngle < 90) {
+            this.currentPhase = 'PEAK_FLEX';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'PEAK_FLEX' && curlAngle > 150) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Bicep Curl',
+              minFlexion: Math.round(curlAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: 180,
+              peakValgusRight: 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
         case 'cricket_bowling': {
           // Track overhead release -> follow-through delivery cycles
           const isOverhead = rWrist && rShoulder && rWrist.y < rShoulder.y - 0.04;
@@ -1194,7 +1302,99 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
           break;
         }
 
+        // 5a. Deadlift Hip Hinge (Barbell / RDL)
+        case 'deadlift': {
+          const hingeCycle = (Math.sin(t) + 1) / 2;
+          const hingeDrop = hingeCycle * 0.14;
+          const swingFlaw = introduceValgusFlaw && hingeCycle > 0.5 ? 0.08 : 0;
+
+          landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.58 + swingFlaw, y: shoulderY + hingeDrop * 1.15, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.42 + swingFlaw, y: shoulderY + hingeDrop * 1.15, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.56, y: hipY + hingeDrop * 0.4, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.44, y: hipY + hingeDrop * 0.4, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_ELBOW] = { x: 0.57, y: shoulderY + hingeDrop * 1.15 + 0.14, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = { x: 0.43, y: shoulderY + hingeDrop * 1.15 + 0.14, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.56, y: shoulderY + hingeDrop * 1.15 + 0.26, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_WRIST] = { x: 0.44, y: shoulderY + hingeDrop * 1.15 + 0.26, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.56 + (introduceValgusFlaw ? -0.04 : 0), y: (hipY + ankleBaseY) / 2 + 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.44, y: (hipY + ankleBaseY) / 2 + 0.02, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.57, y: ankleBaseY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.43, y: ankleBaseY, z: 0, visibility: 0.99 };
+          break;
+        }
+
+        // 5b-curl. Dumbbell / Barbell Bicep Curl
+        case 'bicep_curl': {
+          const curlCycle = (Math.sin(t * 1.3) + 1) / 2;
+          const swingX = introduceValgusFlaw && curlCycle < 0.3 ? 0.07 : 0;
+
+          landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.58 + swingX, y: shoulderY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.42 + swingX, y: shoulderY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: hipY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: hipY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_ELBOW] = { x: 0.59, y: shoulderY + 0.13, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ELBOW] = { x: 0.41, y: shoulderY + 0.13, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.58, y: shoulderY + 0.25 - curlCycle * 0.21, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_WRIST] = { x: 0.42, y: shoulderY + 0.25 - curlCycle * 0.21, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_KNEE] = { x: 0.56, y: (hipY + ankleBaseY) / 2, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_KNEE] = { x: 0.44, y: (hipY + ankleBaseY) / 2, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.56, y: ankleBaseY, z: 0, visibility: 0.99 };
+          landmarks[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.44, y: ankleBaseY, z: 0, visibility: 0.99 };
+          break;
+        }
+
         // 5b. Cricket Bowling Action (Delivery Stride + Overhead Bowling Arm + Front-Leg Brace)
+        case 'deadlift': {
+          const avgKnee = (calculateKneeFlexion(lHip, lKnee, lAnkle) + calculateKneeFlexion(rHip, rKnee, rAnkle)) / 2;
+          const hipAngle = lShoulder && lHip && lKnee ? calculateAngle2D(lShoulder, lHip, lKnee) : avgKnee;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((180 - hipAngle) / 80) * 100)));
+
+          if (this.currentPhase === 'IDLE' && hipAngle < 145) {
+            this.currentPhase = 'HINGE';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'HINGE' && hipAngle > 168) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Deadlift Hinge',
+              minFlexion: Math.round(hipAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
+              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
+        case 'bicep_curl': {
+          const curlAngle = lShoulder && lElbow && lWrist ? calculateAngle2D(lShoulder, lElbow, lWrist) : 180;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((170 - curlAngle) / 115) * 100)));
+
+          if (this.currentPhase === 'IDLE' && curlAngle < 90) {
+            this.currentPhase = 'PEAK_FLEX';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'PEAK_FLEX' && curlAngle > 150) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Bicep Curl',
+              minFlexion: Math.round(curlAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: 180,
+              peakValgusRight: 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
         case 'cricket_bowling': {
           const armAngle = t * 1.4;
           const isRelease = Math.sin(armAngle) < -0.2;

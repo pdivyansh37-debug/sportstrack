@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ACL‑Shield & AdaptiFit • AI Sports Biomechanics & Inclusive Coach</title>
-  <meta name="description" content="Real-time AI knee valgus and ACL injury risk screener with multi-sport biomechanics, inclusive adaptive fitness coaching, and instant incident alert dispatch." />
+  <title>RepShield • GymForm AI — Strength Biomechanics & Form Studio</title>
+  <meta name="description" content="Real-time AI gym form analyzer, squat & deadlift biomechanics, knee valgus & spine screening, rep velocity, and ML dataset studio." />
   <meta name="theme-color" content="#00e5ff" />
   <link rel="icon" type="image/jpeg" href="/logo.jpg" />
   <link rel="manifest" href="/manifest.json" />
@@ -38,8 +38,8 @@
         <img src="/logo.jpg" alt="ACL-Shield Logo" style="width:100%; height:100%; object-fit:cover;" />
       </div>
       <div class="brand-text">
-        <h1>ACL‑Shield</h1>
-        <div class="tagline">BIOMECHANICS STUDIO</div>
+        <h1>RepShield</h1>
+        <div class="tagline">GYM BIOMECHANICS STUDIO</div>
       </div>
     </div>
 
@@ -53,15 +53,15 @@
 
     <!-- Header Actions -->
     <div class="header-actions">
-      <div class="mode-pill-switch" title="Switch Biomechanics vs Inclusive Rehab Engine">
-        <button id="modeShield" class="mode-sub-btn active">ACL‑Shield</button>
-        <button id="modeFit" class="mode-sub-btn">AdaptiFit</button>
+      <div class="mode-pill-switch" title="Switch Strength Form Screener vs Adaptive Gym Coach">
+        <button id="modeShield" class="mode-sub-btn active">Strength AI</button>
+        <button id="modeFit" class="mode-sub-btn">Adaptive Gym</button>
       </div>
-      <button id="athleteBadgeBtn" class="profile-badge-btn" title="Athlete / Patient Profile & Recovery History">
+      <button id="athleteBadgeBtn" class="profile-badge-btn" title="Member / Lifter Profile & Session History">
         <span class="avatar-circle" id="userHeaderAvatar">👤</span>
         <span class="profile-meta">
-          <span class="profile-name" id="athleteHeaderName">Demo Athlete</span>
-          <span class="profile-sport-tag" id="athleteHeaderSport">CRICKET</span>
+          <span class="profile-name" id="athleteHeaderName">Demo Lifter</span>
+          <span class="profile-sport-tag" id="athleteHeaderSport">STRENGTH</span>
         </span>
       </button>
       <button id="reportBtn" class="btn-icon btn-report-action" title="Open Clinical Report Modal">
@@ -80,25 +80,24 @@
   <div class="control-ribbon">
     <div class="ribbon-left">
       <div class="selector-group">
-        <label for="sportSelect">Sport Mode:</label>
+        <label for="sportSelect">Training Focus:</label>
         <select id="sportSelect" class="custom-select">
-          <option value="cricket">🏏 Cricket (Bowling & Front-Foot Brace)</option>
-          <option value="running">🏃 Athletics (Running & Wall Sprint)</option>
-          <option value="basketball">🏀 Basketball (Rebounds & Cuts)</option>
-          <option value="football">⚽ Football / Soccer (Plant & COD)</option>
-          <option value="general">🧘 Basic Exercises & Rehab</option>
+          <option value="strength">🏋️ Powerlifting &amp; Strength</option>
+          <option value="hypertrophy">💪 Hypertrophy &amp; Bodybuilding</option>
+          <option value="crossfit">🔥 CrossFit &amp; Functional</option>
+          <option value="mobility">🧘 Gym Rehab &amp; Mobility</option>
         </select>
       </div>
 
       <div class="selector-group">
-        <label for="exerciseSelect">Protocol:</label>
+        <label for="exerciseSelect">Gym Exercise:</label>
         <select id="exerciseSelect" class="custom-select">
-          <option value="squat">Deep Squat Alignment</option>
-          <option value="lunge">Dynamic Forward Lunge</option>
-          <option value="drop_jump">Drop Vertical Jump (DVJ & LESS)</option>
+          <option value="squat">Barbell / Bodyweight Squat</option>
+          <option value="deadlift">Deadlift &amp; Hip Hinge (RDL)</option>
+          <option value="lunge">Split Squat / Forward Lunge</option>
+          <option value="drop_jump">Box Jump &amp; Plyo (GCT / RSI)</option>
           <option value="single_leg_squat">Single-Leg Squat Stability</option>
-          <option value="cricket_bowling">Cricket Bowling Action</option>
-          <option value="wall_sprint">Pro Wall Sprint & Drive</option>
+          <option value="bicep_curl">Bicep Curl (Elbow ROM &amp; Swing)</option>
         </select>
       </div>
 
@@ -461,36 +460,36 @@
   <section id="viewProtocolsAthletes" class="studio-page" style="display: none;">
     <div class="studio-page-header">
       <div>
-        <h2>Curated Sports &amp; Screening Protocols</h2>
-        <p>Select a sport-specific biomechanical ruleset to calibrate thresholds, 3D joint angles, and voice cues.</p>
+        <h2>Curated Gym &amp; Strength Protocols</h2>
+        <p>Select a gym training ruleset to calibrate joint thresholds, depth/ROM tracking, and form cues.</p>
       </div>
-      <button id="newAthleteQuickBtn" class="btn-primary">+ New Athlete</button>
+      <button id="newAthleteQuickBtn" class="btn-primary">+ New Lifter</button>
     </div>
 
     <div class="protocol-cards-grid">
       <div class="protocol-card">
-        <div class="protocol-card-top"><span class="proto-tag">CRICKET</span><span class="proto-spec">1080p60 • 3D</span></div>
-        <h3>Cricket Bowling Action</h3>
-        <p>ICC 15° elbow-extension check, front-knee brace stability, and lumbar lateral trunk crunch.</p>
-        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="cricket" data-exercise="cricket_bowling">Launch</button>
+        <div class="protocol-card-top"><span class="proto-tag">STRENGTH</span><span class="proto-spec">DEPTH + FPPA</span></div>
+        <h3>Barbell Squat &amp; Alignment</h3>
+        <p>Tracks squat depth (&lt;95°), medial knee valgus collapse, and bilateral stance symmetry under load.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="strength" data-exercise="squat">Launch</button>
       </div>
       <div class="protocol-card">
-        <div class="protocol-card-top"><span class="proto-tag">ATHLETICS</span><span class="proto-spec">1080p60 • 1.2x</span></div>
-        <h3>Pro Wall Sprint &amp; Drive</h3>
-        <p>Stance triple-extension, high-knee drive angle, and bilateral sprint asymmetry tracking.</p>
-        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="running" data-exercise="wall_sprint">Launch</button>
+        <div class="protocol-card-top"><span class="proto-tag">HINGE</span><span class="proto-spec">SPINE + HIP</span></div>
+        <h3>Deadlift &amp; RDL Hinge</h3>
+        <p>Monitors hip-hinge lockout, excessive forward torso lean, and knee stability through the pull.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="strength" data-exercise="deadlift">Launch</button>
       </div>
       <div class="protocol-card">
-        <div class="protocol-card-top"><span class="proto-tag">COURT &amp; PITCH</span><span class="proto-spec">4 PROTOCOLS</span></div>
-        <h3>Basketball &amp; Football</h3>
-        <p>Deep Squat, Drop Vertical Jump (DVJ &amp; LESS), Single-Leg Squat, and Dynamic Forward Lunge.</p>
-        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="basketball" data-exercise="drop_jump">Launch</button>
+        <div class="protocol-card-top"><span class="proto-tag">HYPERTROPHY</span><span class="proto-spec">ROM + TEMPO</span></div>
+        <h3>Bicep Curl &amp; Upper Body</h3>
+        <p>Measures full elbow range of motion (ROM %) and flags torso momentum swing cheating.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="hypertrophy" data-exercise="bicep_curl">Launch</button>
       </div>
       <div class="protocol-card">
-        <div class="protocol-card-top"><span class="proto-tag">ADAPTIFIT</span><span class="proto-spec">VOICE + CHIME</span></div>
-        <h3>AdaptiFit Coach</h3>
-        <p>Seated &amp; wheelchair Overhead Press, Shadow Boxing, Lateral Raises, and upper-limb mobility rehab.</p>
-        <button class="btn-primary proto-launch-btn" data-mode="fit" data-sport="general" data-exercise="seated_press">Launch</button>
+        <div class="protocol-card-top"><span class="proto-tag">CROSSFIT &amp; REHAB</span><span class="proto-spec">GCT + RSI</span></div>
+        <h3>Box Jump &amp; Adaptive Gym</h3>
+        <p>Tracks jump height, Ground Contact Time, RSI, plus seated Overhead Press &amp; Shadow Boxing.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="crossfit" data-exercise="drop_jump">Launch</button>
       </div>
     </div>
 

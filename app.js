@@ -36,7 +36,7 @@ const landmarkSmoother = new LandmarkSmoother(0.40);
 // Application State
 const state = {
   currentMode: 'shield',
-  currentSport: 'basketball',
+  currentSport: 'strength',
   exerciseId: 'squat',
   abilityProfile: 'general',
   videoSource: 'demo',
@@ -1848,12 +1848,12 @@ function updateExerciseDropdown() {
   let exercises = [];
   if (state.currentMode === 'shield') {
     exercises = [
-      { id: 'squat', name: 'Deep Squat Alignment' },
-      { id: 'lunge', name: 'Dynamic Forward Lunge' },
-      { id: 'drop_jump', name: 'Drop Vertical Jump (DVJ & LESS)' },
+      { id: 'squat', name: 'Barbell / Bodyweight Squat' },
+      { id: 'deadlift', name: 'Deadlift & Hip Hinge (RDL)' },
+      { id: 'lunge', name: 'Split Squat / Forward Lunge' },
+      { id: 'drop_jump', name: 'Box Jump & Plyo (GCT / RSI)' },
       { id: 'single_leg_squat', name: 'Single-Leg Squat Stability' },
-      { id: 'cricket_bowling', name: 'Cricket Bowling Action' },
-      { id: 'wall_sprint', name: 'Pro Wall Sprint & Drive' }
+      { id: 'bicep_curl', name: 'Bicep Curl (Elbow ROM & Swing)' }
     ];
   } else {
     if (state.abilityProfile === 'seated') {

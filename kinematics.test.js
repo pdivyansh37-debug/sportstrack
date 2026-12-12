@@ -269,5 +269,30 @@ describe('kinematics math functions', () => {
     expect(client.url).toBe('https://kvmwraoffopflettlbnm.supabase.co');
     expect(client.isConfigured()).toBe(true);
   });
+
+  it('evaluateACLRisk should flag excessive torso lean in deadlift', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.85, y: 0.25, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.65, y: 0.25, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: 0.55, z: 0, visibility: 0.99 };
+
+    const risk = evaluateACLRisk(landmarks, 'deadlift', 'strength');
+    expect(risk.feedbacks.some(f => f.includes('Deadlift'))).toBe(true);
+    expect(risk.score).toBeGreaterThan(20);
+  });
+
+  it('evaluateACLRisk should flag torso momentum swing in bicep_curl', () => {
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    landmarks[POSE_LANDMARKS.LEFT_SHOULDER] = { x: 0.65, y: 0.30, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_SHOULDER] = { x: 0.55, y: 0.30, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_HIP] = { x: 0.55, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.RIGHT_HIP] = { x: 0.45, y: 0.55, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_ELBOW] = { x: 0.65, y: 0.42, z: 0, visibility: 0.99 };
+    landmarks[POSE_LANDMARKS.LEFT_WRIST] = { x: 0.65, y: 0.54, z: 0, visibility: 0.99 }; // straight arm + 12+ deg torso swing
+
+    const risk = evaluateACLRisk(landmarks, 'bicep_curl', 'hypertrophy');
+    expect(risk.feedbacks.some(f => f.includes('Bicep Curl'))).toBe(true);
+  });
 });
 

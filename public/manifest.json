@@ -1,11 +1,11 @@
 {
-  "name": "ACL-Shield & AdaptiFit • AI Sports Biomechanics",
-  "short_name": "ACL-Shield",
-  "description": "Zero-hardware AI knee valgus screener, cricket/sprint biomechanics, and inclusive movement lab.",
+  "name": "RepShield • GymForm AI Studio",
+  "short_name": "RepShield",
+  "description": "Zero-hardware AI gym form analyzer, squat/deadlift/curl biomechanics, and ML dataset studio.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090b0f",
-  "theme_color": "#00e5ff",
+  "background_color": "#080a0f",
+  "theme_color": "#00d4ff",
   "icons": [
     {
       "src": "/logo.jpg",
