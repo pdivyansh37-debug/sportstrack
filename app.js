@@ -257,6 +257,11 @@ const elements = {
   repPhaseBadge: document.getElementById('repPhaseBadge'),
   lessScoreVal: document.getElementById('lessScoreVal'),
   jumpHeightVal: document.getElementById('jumpHeightVal'),
+  gctRsiVal: document.getElementById('gctRsiVal'),
+  hangTimeSubtext: document.getElementById('hangTimeSubtext'),
+  pelvicRotVal: document.getElementById('pelvicRotVal'),
+  angularVelSubtext: document.getElementById('angularVelSubtext'),
+  privacyShieldPill: document.getElementById('privacyShieldPill'),
   
   feedbackText: document.getElementById('feedbackText'),
   coachBeacon: document.getElementById('coachBeacon'),
@@ -829,6 +834,9 @@ function setupEventListeners() {
       }
       if (elements.videoUploadPlayer) {
         elements.videoUploadPlayer.style.opacity = state.digitalTwinMode ? '0' : '1';
+      }
+      if (elements.privacyShieldPill) {
+        elements.privacyShieldPill.style.display = state.digitalTwinMode ? 'flex' : 'none';
       }
       voiceCoach.speak(state.digitalTwinMode ? 'Digital Twin mode active' : 'Video overlay mode active');
     });
@@ -2603,6 +2611,23 @@ function updateDashboardUI(riskData, repData, jumpData) {
     } else {
       elements.jumpHeightVal.textContent = `${state.maxJumpHeightCm || 0}cm`;
     }
+  }
+
+  if (elements.gctRsiVal) {
+    const gct = (jumpData && jumpData.groundContactMs) || jumpTracker.lastGroundContactMs || 0;
+    const hang = (jumpData && jumpData.hangTimeMs) || jumpTracker.lastHangTimeMs || 0;
+    const rsi = (jumpData && jumpData.rsi) || jumpTracker.lastRsi || 0;
+    elements.gctRsiVal.textContent = gct > 0 ? `${gct} ms` : '— ms';
+    if (elements.hangTimeSubtext) {
+      elements.hangTimeSubtext.textContent = `Hang: ${hang || '—'} ms • RSI: ${rsi || '—'}`;
+    }
+  }
+
+  if (elements.pelvicRotVal) {
+    elements.pelvicRotVal.textContent = `${riskData.pelvicRotation3D || 0}°`;
+  }
+  if (elements.angularVelSubtext) {
+    elements.angularVelSubtext.textContent = `Velocity: ${riskData.angularVelocity || 0} °/s`;
   }
 
   const primaryFeedback = riskData.feedbacks[0] || 'Keep posture steady';

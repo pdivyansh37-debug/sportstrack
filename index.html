@@ -153,6 +153,9 @@
           <div id="demoBadge" class="hud-pill demo-pill">
             <span>Simulator</span>
           </div>
+          <div id="privacyShieldPill" class="hud-pill" style="display: none; border-color: var(--emerald-safe); color: var(--emerald-safe);">
+            <span>PRIVACY SHIELD • DIGITAL TWIN</span>
+          </div>
           <div class="hud-pill">
             <span id="fpsCounter">60 FPS</span>
           </div>
@@ -377,6 +380,22 @@
             <span id="repCountVal">0</span>
           </div>
           <span class="card-subtext">Phase: <strong id="repPhaseBadge" style="color: #fff;">IDLE</strong></span>
+        </div>
+
+        <div class="telemetry-card">
+          <span class="card-heading">Ground Contact &amp; RSI</span>
+          <div class="card-stat" style="color: var(--emerald-safe);">
+            <span id="gctRsiVal">— ms</span>
+          </div>
+          <span class="card-subtext" id="hangTimeSubtext">Hang: — ms • RSI: —</span>
+        </div>
+
+        <div class="telemetry-card">
+          <span class="card-heading">3D Pelvic Rot &amp; Speed</span>
+          <div class="card-stat">
+            <span id="pelvicRotVal">0°</span>
+          </div>
+          <span class="card-subtext" id="angularVelSubtext">Velocity: 0 °/s</span>
         </div>
 
         <div class="telemetry-card">
