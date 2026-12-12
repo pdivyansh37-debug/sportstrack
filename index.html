@@ -172,15 +172,18 @@
           <div class="compare-pane">
             <span class="compare-pane-tag">CLIP A • BASELINE</span>
             <video id="compareVideoA" playsinline loop muted></video>
+            <canvas id="compareOverlayA" class="compare-overlay-canvas"></canvas>
             <button id="loadCompareABtn" class="compare-upload-btn">📁 Load Clip A</button>
             <input type="file" id="compareInputA" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
           </div>
           <div class="compare-pane">
             <span class="compare-pane-tag">CLIP B • CURRENT</span>
             <video id="compareVideoB" playsinline loop muted></video>
+            <canvas id="compareOverlayB" class="compare-overlay-canvas"></canvas>
             <button id="loadCompareBBtn" class="compare-upload-btn">📁 Load Clip B</button>
             <input type="file" id="compareInputB" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
           </div>
+          <div id="compareDeltaBar" class="compare-delta-bar">Load Clip A &amp; Clip B for AI Side-by-Side Delta</div>
         </div>
       </div>
 
@@ -571,6 +574,11 @@
               <div class="form-group" style="margin-top: 0.5rem;">
                 <label for="webhookUrlInput">Webhook URL (Optional):</label>
                 <input type="url" id="webhookUrlInput" class="form-input" placeholder="https://discord.com/api/webhooks/... or Slack URL" />
+              </div>
+
+              <div class="form-group">
+                <label for="clinicNameInput">Clinic / Academy Name (Report Branding):</label>
+                <input type="text" id="clinicNameInput" class="form-input" placeholder="Apex Sports Physio & Academy" />
               </div>
 
               <div class="form-group">

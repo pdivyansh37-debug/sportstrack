@@ -753,6 +753,27 @@ main.app-main {
   object-fit: contain;
 }
 
+.compare-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.compare-delta-bar {
+  grid-column: 1 / -1;
+  background: #11141b;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--cyan-primary);
+  text-align: center;
+}
+
 .compare-pane-tag {
   position: absolute;
   top: 8px;

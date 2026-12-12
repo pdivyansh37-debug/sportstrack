@@ -176,6 +176,9 @@ const elements = {
   compareStage: document.getElementById('compareStage'),
   compareVideoA: document.getElementById('compareVideoA'),
   compareVideoB: document.getElementById('compareVideoB'),
+  compareOverlayA: document.getElementById('compareOverlayA'),
+  compareOverlayB: document.getElementById('compareOverlayB'),
+  compareDeltaBar: document.getElementById('compareDeltaBar'),
   loadCompareABtn: document.getElementById('loadCompareABtn'),
   loadCompareBBtn: document.getElementById('loadCompareBBtn'),
   compareInputA: document.getElementById('compareInputA'),
@@ -278,6 +281,7 @@ const elements = {
   enableAudioSiren: document.getElementById('enableAudioSiren'),
   enableWebhookToggle: document.getElementById('enableWebhookToggle'),
   webhookUrlInput: document.getElementById('webhookUrlInput'),
+  clinicNameInput: document.getElementById('clinicNameInput'),
   coachEmailInput: document.getElementById('coachEmailInput'),
   testAlertBtn: document.getElementById('testAlertBtn'),
   sendEmailAlertBtn: document.getElementById('sendEmailAlertBtn'),
@@ -1036,6 +1040,7 @@ function initSettingsUI() {
   if (elements.enableAudioSiren) elements.enableAudioSiren.checked = alertManager.settings.enableAudioSiren;
   if (elements.enableWebhookToggle) elements.enableWebhookToggle.checked = alertManager.settings.enableWebhook;
   if (elements.webhookUrlInput) elements.webhookUrlInput.value = alertManager.settings.webhookUrl || '';
+  if (elements.clinicNameInput) elements.clinicNameInput.value = alertManager.settings.clinicName || 'ACL-Shield Movement Lab';
   if (elements.coachEmailInput) elements.coachEmailInput.value = alertManager.settings.coachEmail || '';
 }
 
@@ -1070,6 +1075,7 @@ function saveAllSettings() {
     enableVoiceAlert: isVoiceAlertActive,
     enableWebhook: elements.enableWebhookToggle.checked,
     webhookUrl: elements.webhookUrlInput.value.trim(),
+    clinicName: elements.clinicNameInput ? elements.clinicNameInput.value.trim() || 'ACL-Shield Movement Lab' : 'ACL-Shield Movement Lab',
     coachEmail: elements.coachEmailInput.value.trim()
   });
 
@@ -1257,16 +1263,53 @@ function setupScrubberControls() {
   }
 }
 
+let compareActiveSide = 'A';
+const compareMetrics = { A: null, B: null };
+
 function setupCompareControls() {
   let compareUrlA = null;
   let compareUrlB = null;
+  let isProcessingCompare = false;
+
+  const processCompareSide = async (side) => {
+    const vid = side === 'A' ? elements.compareVideoA : elements.compareVideoB;
+    if (!vid || !poseDetector || isProcessingCompare || vid.readyState < 2) return;
+    isProcessingCompare = true;
+    compareActiveSide = side;
+    try {
+      await poseDetector.send({ image: vid });
+    } catch (e) {
+    } finally {
+      isProcessingCompare = false;
+    }
+  };
+
+  const runCompareLoop = async () => {
+    if (state.videoSource !== 'compare') return;
+    const vA = elements.compareVideoA;
+    const vB = elements.compareVideoB;
+    const nextSide = compareActiveSide === 'A' ? 'B' : 'A';
+    const nextVid = nextSide === 'A' ? vA : vB;
+    const altSide = nextSide === 'A' ? 'B' : 'A';
+    const altVid = altSide === 'A' ? vA : vB;
+
+    if (nextVid && nextVid.src && !nextVid.paused && nextVid.readyState >= 2) {
+      await processCompareSide(nextSide);
+    } else if (altVid && altVid.src && !altVid.paused && altVid.readyState >= 2) {
+      await processCompareSide(altSide);
+    }
+    if (state.videoSource === 'compare') {
+      requestAnimationFrame(runCompareLoop);
+    }
+  };
 
   const bindCompareLoader = (btn, input, videoElem, isA) => {
     if (!btn || !input || !videoElem) return;
     btn.addEventListener('click', () => input.click());
-    input.addEventListener('change', (e) => {
+    input.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      try { await ensurePoseDetector(); } catch (err) {}
       if (isA && compareUrlA) URL.revokeObjectURL(compareUrlA);
       if (!isA && compareUrlB) URL.revokeObjectURL(compareUrlB);
       const url = URL.createObjectURL(file);
@@ -1276,6 +1319,15 @@ function setupCompareControls() {
       videoElem.playbackRate = state.playbackRate;
       videoElem.play().catch(() => {});
       if (elements.playPauseBtn) elements.playPauseBtn.textContent = '⏸️ Pause';
+      requestAnimationFrame(runCompareLoop);
+    });
+    videoElem.addEventListener('seeked', () => {
+      if (state.videoSource === 'compare' && videoElem.paused) {
+        processCompareSide(isA ? 'A' : 'B');
+      }
+    });
+    videoElem.addEventListener('play', () => {
+      if (state.videoSource === 'compare') requestAnimationFrame(runCompareLoop);
     });
   };
 
@@ -1931,6 +1983,38 @@ function startDemoSimulation() {
  */
 function onPoseResults(results) {
   try {
+    if (state.videoSource === 'compare') {
+      const side = compareActiveSide;
+      const vid = side === 'A' ? elements.compareVideoA : elements.compareVideoB;
+      const overlay = side === 'A' ? elements.compareOverlayA : elements.compareOverlayB;
+      if (!overlay || !vid) return;
+      const rect = overlay.parentElement.getBoundingClientRect();
+      const cw = Math.max(200, Math.round(rect.width));
+      const ch = Math.max(150, Math.round(rect.height));
+      if (overlay.width !== cw || overlay.height !== ch) {
+        overlay.width = cw;
+        overlay.height = ch;
+      }
+      const cCtx = overlay.getContext('2d');
+      cCtx.clearRect(0, 0, cw, ch);
+      if (results && results.poseLandmarks) {
+        const risk = evaluateACLRisk(results.poseLandmarks, state.exerciseId, state.currentSport, null, results.poseWorldLandmarks || null);
+        compareMetrics[side] = risk;
+        drawBiomechanicalSkeleton(cCtx, cw, ch, results.poseLandmarks, risk, vid, false);
+        drawAngleAnnotations(cCtx, cw, ch, results.poseLandmarks, risk, vid, false);
+
+        if (elements.compareDeltaBar && compareMetrics.A && compareMetrics.B) {
+          const dRisk = compareMetrics.B.score - compareMetrics.A.score;
+          const dValgus = Math.round((compareMetrics.B.valgusLeft - compareMetrics.A.valgusLeft) * 10) / 10;
+          const riskSign = dRisk > 0 ? `+${dRisk}%` : `${dRisk}%`;
+          const valSign = dValgus > 0 ? `+${dValgus}°` : `${dValgus}°`;
+          elements.compareDeltaBar.textContent =
+            `CLIP A Risk: ${compareMetrics.A.score}% | CLIP B Risk: ${compareMetrics.B.score}% (Δ ${riskSign}) • Δ Valgus L: ${valSign}`;
+        }
+      }
+      return;
+    }
+
     updateFPS();
 
     const container = elements.overlay.parentElement;
@@ -2536,6 +2620,7 @@ function buildSessionReportData() {
 
   return {
     athleteName: athlete ? athlete.name : 'Athlete / Patient',
+    clinicName: alertManager.settings?.clinicName || 'ACL-Shield Movement Lab',
     sport: state.currentSport.toUpperCase(),
     mode: state.currentMode === 'shield' ? 'ACL-Shield (Injury Screener)' : 'AdaptiFit (Inclusive Coach)',
     exerciseName: elements.exerciseSelect?.options[elements.exerciseSelect.selectedIndex]?.text || state.exerciseId,
@@ -2610,4 +2695,9 @@ function resetSession() {
 }
 
 // Launch on DOM ready
-document.addEventListener('DOMContentLoaded', initApp);
+document.addEventListener('DOMContentLoaded', () => {
+  initApp();
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+});

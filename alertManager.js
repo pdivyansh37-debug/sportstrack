@@ -26,6 +26,7 @@ export class AlertManager {
       enableVisualFlash: true,
       enableWebhook: false,
       webhookUrl: '',
+      clinicName: 'ACL-Shield Movement Lab',
       coachEmail: '',
       coachPhone: ''
     };

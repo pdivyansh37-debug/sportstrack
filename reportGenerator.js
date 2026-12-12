@@ -19,6 +19,7 @@ export class ReportGenerator {
   static generateHTMLReport(sessionData, format = 'clinical') {
     const {
       athleteName: rawAthleteName = 'Athlete / Patient',
+      clinicName: rawClinicName = 'ACL-Shield Movement Lab',
       sport: rawSport = 'Basketball',
       mode: rawMode = 'ACL-Shield',
       exerciseName: rawExerciseName = 'Drop Jump / Squat Assessment',
@@ -49,6 +50,7 @@ export class ReportGenerator {
     const safeSnapshotUrl = typeof peakSnapshotUrl === 'string' && peakSnapshotUrl.startsWith('data:image/') ? peakSnapshotUrl : '';
 
     const athleteName = ReportGenerator.escapeHtml(rawAthleteName);
+    const clinicName = ReportGenerator.escapeHtml(rawClinicName);
     const sport = ReportGenerator.escapeHtml(rawSport);
     const mode = ReportGenerator.escapeHtml(rawMode);
     const exerciseName = ReportGenerator.escapeHtml(rawExerciseName);
@@ -233,8 +235,8 @@ export class ReportGenerator {
       <div class="bio-report clinical-format">
         <header class="report-header">
           <div class="report-title-group">
-            <h2>CLINICAL BIOMECHANICS & ACL RISK ASSESSMENT</h2>
-            <p class="report-sub">AI Pose Biomechanics • ${mode} • Sport: ${sport}</p>
+            <h2>CLINICAL BIOMECHANICS &amp; ACL RISK ASSESSMENT</h2>
+            <p class="report-sub">${clinicName} • ${mode} • Sport: ${sport}</p>
           </div>
           <div class="report-meta">
             <div><strong>Athlete:</strong> ${athleteName}</div>
