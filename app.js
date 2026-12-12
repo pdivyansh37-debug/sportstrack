@@ -107,6 +107,27 @@ const jointTrails = { leftKnee: [], rightKnee: [], pelvis: [] };
 
 // DOM Elements
 const elements = {
+  navLiveStudio: document.getElementById('navLiveStudio'),
+  navVideoCompare: document.getElementById('navVideoCompare'),
+  navProtocolsAthletes: document.getElementById('navProtocolsAthletes'),
+  navClinicalReports: document.getElementById('navClinicalReports'),
+  appMain: document.querySelector('main.app-main'),
+  controlRibbon: document.querySelector('.control-ribbon'),
+  viewProtocolsAthletes: document.getElementById('viewProtocolsAthletes'),
+  viewClinicalReports: document.getElementById('viewClinicalReports'),
+  athletesOverviewBody: document.getElementById('athletesOverviewBody'),
+  newAthleteQuickBtn: document.getElementById('newAthleteQuickBtn'),
+  jumpToCompareBtn: document.getElementById('jumpToCompareBtn'),
+  tabReportContent: document.getElementById('tabReportContent'),
+  tabReportFormatSelect: document.getElementById('tabReportFormatSelect'),
+  tabPrintReportBtn: document.getElementById('tabPrintReportBtn'),
+  tabExportExcelBtn: document.getElementById('tabExportExcelBtn'),
+  tabExportCsvBtn: document.getElementById('tabExportCsvBtn'),
+  tabExportJsonBtn: document.getElementById('tabExportJsonBtn'),
+  tabExportDatasetBtn: document.getElementById('tabExportDatasetBtn'),
+  tabSupabaseStatus: document.getElementById('tabSupabaseStatus'),
+  tabWebhookStatus: document.getElementById('tabWebhookStatus'),
+  tabOpenSettingsBtn: document.getElementById('tabOpenSettingsBtn'),
   modeShieldBtn: document.getElementById('modeShield'),
   modeFitBtn: document.getElementById('modeFit'),
   sportSelect: document.getElementById('sportSelect'),
@@ -796,6 +817,7 @@ function setupEventListeners() {
   setupCompareControls();
   setupAnnotationTools();
   setupVideoRecorder();
+  setupStudioNavigation();
   setupSettingsControls();
 
   if (elements.toggleDigitalTwinBtn) {
@@ -1401,6 +1423,160 @@ function stopVideoRecording() {
   if (elements.recordClipBtn) {
     elements.recordClipBtn.classList.remove('recording');
     elements.recordClipBtn.textContent = 'REC Video';
+  }
+}
+
+function switchStudioTab(tab) {
+  const tabs = [
+    elements.navLiveStudio,
+    elements.navVideoCompare,
+    elements.navProtocolsAthletes,
+    elements.navClinicalReports
+  ];
+  tabs.forEach(btn => {
+    if (btn) btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+
+  const showMain = tab === 'live' || tab === 'compare';
+  if (elements.appMain) elements.appMain.style.display = showMain ? 'grid' : 'none';
+  if (elements.controlRibbon) elements.controlRibbon.style.display = showMain ? 'flex' : 'none';
+  if (elements.viewProtocolsAthletes) elements.viewProtocolsAthletes.style.display = tab === 'protocols' ? 'flex' : 'none';
+  if (elements.viewClinicalReports) elements.viewClinicalReports.style.display = tab === 'reports' ? 'flex' : 'none';
+
+  if (tab === 'compare') {
+    if (state.videoSource !== 'compare') switchVideoSource('compare');
+  } else if (tab === 'live') {
+    if (state.videoSource === 'compare') switchVideoSource('demo');
+  } else if (tab === 'protocols') {
+    renderProtocolsAndAthletesTab();
+  } else if (tab === 'reports') {
+    renderClinicalReportsTab();
+  }
+}
+
+function renderProtocolsAndAthletesTab() {
+  if (!elements.athletesOverviewBody) return;
+  const athletes = athleteManager.athletes || [];
+  elements.athletesOverviewBody.innerHTML = '';
+
+  athletes.forEach((ath) => {
+    const latest = ath.sessions && ath.sessions[0];
+    const rts = latest
+      ? Math.max(0, Math.min(100, Math.round(100 - (latest.maxRiskScore || 0) * 0.65 - (latest.asymmetryIndex || 0) * 0.25 - (latest.lessScore || 0) * 1.5)))
+      : 100;
+    const rtsColor = rts >= 85 ? 'var(--emerald-safe)' : rts >= 65 ? 'var(--amber-warn)' : 'var(--rose-danger)';
+
+    const tr = document.createElement('tr');
+    const nameTd = document.createElement('td');
+    nameTd.textContent = ath.name;
+    const sportTd = document.createElement('td');
+    sportTd.textContent = latest ? `${latest.sport} • ${latest.exercise}` : `${(ath.sport || 'general').toUpperCase()} • Baseline`;
+    const valgusTd = document.createElement('td');
+    valgusTd.textContent = latest ? `${latest.maxValgusCollapse || 0}°` : '—';
+    const lessTd = document.createElement('td');
+    lessTd.textContent = latest ? `${latest.lessScore || 0} / 15` : '—';
+    const jumpTd = document.createElement('td');
+    jumpTd.textContent = latest && latest.jumpHeightCm ? `${latest.jumpHeightCm} cm` : '—';
+    const rtsTd = document.createElement('td');
+    rtsTd.style.color = rtsColor;
+    rtsTd.style.fontWeight = '700';
+    rtsTd.textContent = latest ? `${rts}%` : 'Ready';
+
+    const actionTd = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.className = 'btn-secondary';
+    btn.style.padding = '4px 10px';
+    btn.style.fontSize = '0.72rem';
+    btn.textContent = 'Select & Screen';
+    btn.addEventListener('click', () => {
+      athleteManager.setActiveAthlete(ath.id);
+      updateAthleteUI();
+      switchStudioTab('live');
+    });
+    actionTd.appendChild(btn);
+
+    tr.append(nameTd, sportTd, valgusTd, lessTd, jumpTd, rtsTd, actionTd);
+    elements.athletesOverviewBody.appendChild(tr);
+  });
+}
+
+function renderClinicalReportsTab() {
+  if (!elements.tabReportContent) return;
+  const reportData = buildSessionReportData();
+  elements.tabReportContent.innerHTML = ReportGenerator.generateHTMLReport(reportData, state.reportFormat);
+
+  if (elements.tabSupabaseStatus) {
+    elements.tabSupabaseStatus.textContent = supabaseClient.isConfigured() ? 'Connected' : 'Local Only';
+    elements.tabSupabaseStatus.style.color = supabaseClient.isConfigured() ? 'var(--emerald-safe)' : 'var(--text-muted)';
+  }
+  if (elements.tabWebhookStatus) {
+    const whOn = alertManager.settings?.enableWebhook && alertManager.settings?.webhookUrl;
+    elements.tabWebhookStatus.textContent = whOn ? 'Active' : 'Disabled';
+    elements.tabWebhookStatus.style.color = whOn ? 'var(--emerald-safe)' : 'var(--text-muted)';
+  }
+}
+
+function setupStudioNavigation() {
+  [
+    elements.navLiveStudio,
+    elements.navVideoCompare,
+    elements.navProtocolsAthletes,
+    elements.navClinicalReports
+  ].forEach(btn => {
+    if (btn) {
+      btn.addEventListener('click', () => switchStudioTab(btn.dataset.tab));
+    }
+  });
+
+  document.querySelectorAll('.proto-launch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode || 'shield';
+      const sport = btn.dataset.sport || 'cricket';
+      const exercise = btn.dataset.exercise || 'squat';
+      setMode(mode);
+      state.currentSport = sport;
+      if (elements.sportSelect) elements.sportSelect.value = sport;
+      state.exerciseId = exercise;
+      if (elements.exerciseSelect) elements.exerciseSelect.value = exercise;
+      repTracker.setExercise(exercise);
+      syntheticGenerator.frameIndex = 0;
+      switchStudioTab('live');
+      voiceCoach.speak(`Launched ${exercise.replace(/_/g, ' ')}`);
+    });
+  });
+
+  if (elements.newAthleteQuickBtn) {
+    elements.newAthleteQuickBtn.addEventListener('click', () => {
+      prepareNewAthleteForm();
+      openAthleteModal();
+    });
+  }
+  if (elements.jumpToCompareBtn) {
+    elements.jumpToCompareBtn.addEventListener('click', () => switchStudioTab('compare'));
+  }
+  if (elements.tabReportFormatSelect) {
+    elements.tabReportFormatSelect.addEventListener('change', (e) => {
+      state.reportFormat = e.target.value;
+      renderClinicalReportsTab();
+    });
+  }
+  if (elements.tabPrintReportBtn) {
+    elements.tabPrintReportBtn.addEventListener('click', () => window.print());
+  }
+  if (elements.tabExportExcelBtn) {
+    elements.tabExportExcelBtn.addEventListener('click', handleExcelDownload);
+  }
+  if (elements.tabExportCsvBtn && elements.downloadCsvBtn) {
+    elements.tabExportCsvBtn.addEventListener('click', () => elements.downloadCsvBtn.click());
+  }
+  if (elements.tabExportJsonBtn && elements.downloadJsonBtn) {
+    elements.tabExportJsonBtn.addEventListener('click', () => elements.downloadJsonBtn.click());
+  }
+  if (elements.tabExportDatasetBtn && elements.downloadDatasetBtn) {
+    elements.tabExportDatasetBtn.addEventListener('click', () => elements.downloadDatasetBtn.click());
+  }
+  if (elements.tabOpenSettingsBtn) {
+    elements.tabOpenSettingsBtn.addEventListener('click', openSettingsModal);
   }
 }
 

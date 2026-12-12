@@ -38,40 +38,39 @@
         <img src="/logo.jpg" alt="ACL-Shield Logo" style="width:100%; height:100%; object-fit:cover;" />
       </div>
       <div class="brand-text">
-        <h1>ACL‑Shield • AdaptiFit</h1>
-        <div class="tagline">AI Kinematics & Inclusive Movement Lab</div>
+        <h1>ACL‑Shield</h1>
+        <div class="tagline">BIOMECHANICS STUDIO</div>
       </div>
     </div>
 
-    <!-- Mode Selector Navigation -->
-    <nav class="mode-nav">
-      <button id="modeShield" class="mode-button active" title="Knee Valgus & ACL Injury Risk Screener">
-        <span>🛡️</span> ACL‑Shield
-      </button>
-      <button id="modeFit" class="mode-button" title="Inclusive Adaptive Fitness & Rehab Coach">
-        <span>♿</span> AdaptiFit Coach
-      </button>
+    <!-- Stitch 4-Tab Studio Navigation -->
+    <nav class="mode-nav studio-tabs">
+      <button id="navLiveStudio" class="mode-button active" data-tab="live">Live Studio</button>
+      <button id="navVideoCompare" class="mode-button" data-tab="compare">Video Compare</button>
+      <button id="navProtocolsAthletes" class="mode-button" data-tab="protocols">Protocols &amp; Athletes</button>
+      <button id="navClinicalReports" class="mode-button" data-tab="reports">Clinical Reports</button>
     </nav>
 
     <!-- Header Actions -->
     <div class="header-actions">
+      <div class="mode-pill-switch" title="Switch Biomechanics vs Inclusive Rehab Engine">
+        <button id="modeShield" class="mode-sub-btn active">ACL‑Shield</button>
+        <button id="modeFit" class="mode-sub-btn">AdaptiFit</button>
+      </div>
       <button id="athleteBadgeBtn" class="profile-badge-btn" title="Athlete / Patient Profile & Recovery History">
         <span class="avatar-circle" id="userHeaderAvatar">👤</span>
         <span class="profile-meta">
           <span class="profile-name" id="athleteHeaderName">Demo Athlete</span>
-          <span class="profile-sport-tag" id="athleteHeaderSport">BASKETBALL</span>
+          <span class="profile-sport-tag" id="athleteHeaderSport">CRICKET</span>
         </span>
       </button>
-      <button id="reportBtn" class="btn-icon btn-report-action" title="Biomechanical Assessment Report">
-        <span class="btn-symbol">📋</span>
+      <button id="reportBtn" class="btn-icon btn-report-action" title="Open Clinical Report Modal">
         <span class="btn-text">Report</span>
       </button>
-      <button id="settingsBtn" class="btn-icon btn-settings-action" title="System Settings • Voice Coaching, Alerts & Audio">
-        <span class="btn-symbol">⚙️</span>
+      <button id="settingsBtn" class="btn-icon btn-settings-action" title="System Settings • Voice, Cloud Sync & Alerts">
         <span class="btn-text">Settings</span>
       </button>
-      <button id="signOutBtn" class="btn-icon" title="Sign Out of Movement Lab" style="border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;">
-        <span class="btn-symbol">🚪</span>
+      <button id="signOutBtn" class="btn-icon" title="Sign Out" style="border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;">
         <span class="btn-text">Sign Out</span>
       </button>
     </div>
@@ -438,6 +437,107 @@
       </div>
     </footer>
   </main>
+
+  <!-- Stitch Tab 3: Protocols & Athletes Dashboard -->
+  <section id="viewProtocolsAthletes" class="studio-page" style="display: none;">
+    <div class="studio-page-header">
+      <div>
+        <h2>Curated Sports &amp; Screening Protocols</h2>
+        <p>Select a sport-specific biomechanical ruleset to calibrate thresholds, 3D joint angles, and voice cues.</p>
+      </div>
+      <button id="newAthleteQuickBtn" class="btn-primary">+ New Athlete</button>
+    </div>
+
+    <div class="protocol-cards-grid">
+      <div class="protocol-card">
+        <div class="protocol-card-top"><span class="proto-tag">CRICKET</span><span class="proto-spec">1080p60 • 3D</span></div>
+        <h3>Cricket Bowling Action</h3>
+        <p>ICC 15° elbow-extension check, front-knee brace stability, and lumbar lateral trunk crunch.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="cricket" data-exercise="cricket_bowling">Launch</button>
+      </div>
+      <div class="protocol-card">
+        <div class="protocol-card-top"><span class="proto-tag">ATHLETICS</span><span class="proto-spec">1080p60 • 1.2x</span></div>
+        <h3>Pro Wall Sprint &amp; Drive</h3>
+        <p>Stance triple-extension, high-knee drive angle, and bilateral sprint asymmetry tracking.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="running" data-exercise="wall_sprint">Launch</button>
+      </div>
+      <div class="protocol-card">
+        <div class="protocol-card-top"><span class="proto-tag">COURT &amp; PITCH</span><span class="proto-spec">4 PROTOCOLS</span></div>
+        <h3>Basketball &amp; Football</h3>
+        <p>Deep Squat, Drop Vertical Jump (DVJ &amp; LESS), Single-Leg Squat, and Dynamic Forward Lunge.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="basketball" data-exercise="drop_jump">Launch</button>
+      </div>
+      <div class="protocol-card">
+        <div class="protocol-card-top"><span class="proto-tag">ADAPTIFIT</span><span class="proto-spec">VOICE + CHIME</span></div>
+        <h3>AdaptiFit Coach</h3>
+        <p>Seated &amp; wheelchair Overhead Press, Shadow Boxing, Lateral Raises, and upper-limb mobility rehab.</p>
+        <button class="btn-primary proto-launch-btn" data-mode="fit" data-sport="general" data-exercise="seated_press">Launch</button>
+      </div>
+    </div>
+
+    <div class="studio-table-card">
+      <div class="studio-table-header">
+        <h3>Athlete Screening Log &amp; RTS Readiness</h3>
+        <button id="jumpToCompareBtn" class="btn-secondary">Compare Clips</button>
+      </div>
+      <div class="table-scroll">
+        <table class="studio-table">
+          <thead>
+            <tr>
+              <th>ATHLETE</th>
+              <th>SPORT / PROTOCOL</th>
+              <th>PEAK COLLAPSE</th>
+              <th>LESS</th>
+              <th>JUMP / RSI</th>
+              <th>RTS INDEX</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="athletesOverviewBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stitch Tab 4: Clinical Reports & RTS Export -->
+  <section id="viewClinicalReports" class="studio-page" style="display: none;">
+    <div class="studio-page-header">
+      <div>
+        <h2>Clinical Report &amp; RTS Export</h2>
+        <p>Print-ready Return-to-Sport assessment, Peak Risk Freeze-Frame, and multi-format data exports.</p>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="tabReportFormatSelect" class="custom-select">
+          <option value="clinical">Clinical</option>
+          <option value="performance">Performance</option>
+          <option value="patient">Patient</option>
+        </select>
+        <button id="tabPrintReportBtn" class="btn-primary">Print HTML Report</button>
+      </div>
+    </div>
+
+    <div class="reports-workspace">
+      <div id="tabReportContent" class="reports-main-panel"></div>
+      <aside class="reports-side-panel">
+        <div class="studio-side-card">
+          <h4>Clinical &amp; Data Exports</h4>
+          <button id="tabExportExcelBtn" class="btn-secondary full-btn">Export Excel (.xlsx)</button>
+          <button id="tabExportCsvBtn" class="btn-secondary full-btn">Export Telemetry (.csv)</button>
+          <button id="tabExportJsonBtn" class="btn-secondary full-btn">Export Session (.json)</button>
+          <button id="tabExportDatasetBtn" class="btn-secondary full-btn" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">Export ML Dataset (Anonymized)</button>
+        </div>
+        <div class="studio-side-card">
+          <h4>Webhook &amp; Cloud Sync</h4>
+          <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
+            Push structured RTS readiness, peak valgus alerts, and LESS scores to connected clinic channels.
+          </p>
+          <div class="status-kv"><span>Supabase Cloud</span><strong id="tabSupabaseStatus">Local Only</strong></div>
+          <div class="status-kv"><span>Webhook Dispatch</span><strong id="tabWebhookStatus">Disabled</strong></div>
+          <button id="tabOpenSettingsBtn" class="btn-primary full-btn" style="margin-top:10px;">Configure Cloud &amp; Webhooks</button>
+        </div>
+      </aside>
+    </div>
+  </section>
 
   <!-- Unified System Settings Modal (Voice Coaching, Injury Alerts, Dispatch & Audio) -->
   <div id="settingsModal" class="modal-backdrop">
