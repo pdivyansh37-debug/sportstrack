@@ -28,6 +28,7 @@ import { VoiceCoach } from './voiceCoach.js';
 import { ReportGenerator } from './reportGenerator.js';
 import { AlertManager } from './alertManager.js';
 import { AuthManager } from './auth.js';
+import { SupabaseClient } from './supabaseClient.js';
 
 // Landmark Temporal Smoother for High-Accuracy Pose Tracking
 const landmarkSmoother = new LandmarkSmoother(0.40);
@@ -97,6 +98,7 @@ const authManager = new AuthManager();
 const athleteManager = new AthleteProfileManager();
 const voiceCoach = new VoiceCoach();
 const alertManager = new AlertManager();
+const supabaseClient = new SupabaseClient();
 const repTracker = new RepetitionTracker('squat');
 const jumpTracker = new JumpKinematicsTracker();
 const velocityTracker = new JointVelocityTracker();
@@ -284,6 +286,10 @@ const elements = {
   enableWebhookToggle: document.getElementById('enableWebhookToggle'),
   webhookUrlInput: document.getElementById('webhookUrlInput'),
   clinicNameInput: document.getElementById('clinicNameInput'),
+  supabaseUrlInput: document.getElementById('supabaseUrlInput'),
+  supabaseAnonKeyInput: document.getElementById('supabaseAnonKeyInput'),
+  testSupabaseBtn: document.getElementById('testSupabaseBtn'),
+  supabaseStatusText: document.getElementById('supabaseStatusText'),
   coachEmailInput: document.getElementById('coachEmailInput'),
   testAlertBtn: document.getElementById('testAlertBtn'),
   sendEmailAlertBtn: document.getElementById('sendEmailAlertBtn'),
@@ -981,6 +987,20 @@ function setupSettingsControls() {
     elements.saveSettingsBtn.addEventListener('click', saveAllSettings);
   }
 
+  if (elements.testSupabaseBtn) {
+    elements.testSupabaseBtn.addEventListener('click', async () => {
+      const urlVal = elements.supabaseUrlInput ? elements.supabaseUrlInput.value : '';
+      const keyVal = elements.supabaseAnonKeyInput ? elements.supabaseAnonKeyInput.value : '';
+      supabaseClient.configure(urlVal, keyVal);
+      if (elements.supabaseStatusText) elements.supabaseStatusText.textContent = 'Testing...';
+      const res = await supabaseClient.testConnection();
+      if (elements.supabaseStatusText) {
+        elements.supabaseStatusText.textContent = res.ok ? 'Connected' : res.message;
+        elements.supabaseStatusText.style.color = res.ok ? 'var(--emerald-safe)' : 'var(--rose-danger)';
+      }
+    });
+  }
+
   if (elements.testAlertBtn) {
     elements.testAlertBtn.addEventListener('click', () => {
       triggerVisualDangerAlarm();
@@ -1053,6 +1073,12 @@ function initSettingsUI() {
   if (elements.enableWebhookToggle) elements.enableWebhookToggle.checked = alertManager.settings.enableWebhook;
   if (elements.webhookUrlInput) elements.webhookUrlInput.value = alertManager.settings.webhookUrl || '';
   if (elements.clinicNameInput) elements.clinicNameInput.value = alertManager.settings.clinicName || 'ACL-Shield Movement Lab';
+  if (elements.supabaseUrlInput) elements.supabaseUrlInput.value = supabaseClient.url || '';
+  if (elements.supabaseAnonKeyInput) elements.supabaseAnonKeyInput.value = supabaseClient.anonKey || '';
+  if (elements.supabaseStatusText) {
+    elements.supabaseStatusText.textContent = supabaseClient.isConfigured() ? 'Configured' : 'Local Only';
+    elements.supabaseStatusText.style.color = supabaseClient.isConfigured() ? 'var(--cyan-primary)' : 'var(--text-muted)';
+  }
   if (elements.coachEmailInput) elements.coachEmailInput.value = alertManager.settings.coachEmail || '';
 }
 
@@ -1090,6 +1116,13 @@ function saveAllSettings() {
     clinicName: elements.clinicNameInput ? elements.clinicNameInput.value.trim() || 'ACL-Shield Movement Lab' : 'ACL-Shield Movement Lab',
     coachEmail: elements.coachEmailInput.value.trim()
   });
+
+  if (elements.supabaseUrlInput || elements.supabaseAnonKeyInput) {
+    supabaseClient.configure(
+      elements.supabaseUrlInput ? elements.supabaseUrlInput.value : '',
+      elements.supabaseAnonKeyInput ? elements.supabaseAnonKeyInput.value : ''
+    );
+  }
 
   if (isVoiceActive) {
     voiceCoach.speak('Settings updated');
@@ -2681,7 +2714,12 @@ function buildSessionReportData() {
 
 function showBiomechanicalReport() {
   const reportData = buildSessionReportData();
-  athleteManager.saveSessionToActiveAthlete(reportData);
+  const savedRecord = athleteManager.saveSessionToActiveAthlete(reportData);
+  const activeAthlete = athleteManager.getActiveAthlete();
+  const userEmail = authManager.getCurrentUser()?.email || 'guest@aclshield.local';
+  if (supabaseClient.isConfigured() && activeAthlete && savedRecord) {
+    supabaseClient.saveSession(activeAthlete, { ...savedRecord, clinicName: reportData.clinicName }, userEmail);
+  }
 
   const reportHTML = ReportGenerator.generateHTMLReport(reportData, state.reportFormat);
   elements.reportContent.innerHTML = reportHTML;

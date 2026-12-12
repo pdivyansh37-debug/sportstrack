@@ -585,6 +585,20 @@
               </div>
 
               <div class="form-group">
+                <label for="supabaseUrlInput">Supabase Project URL:</label>
+                <input type="url" id="supabaseUrlInput" class="form-input" placeholder="https://kvmwraoffopflettlbnm.supabase.co" />
+              </div>
+
+              <div class="form-group">
+                <label for="supabaseAnonKeyInput">Supabase Anon Public Key:</label>
+                <input type="password" id="supabaseAnonKeyInput" class="form-input" placeholder="Paste your Supabase anon public key" />
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
+                  <button type="button" id="testSupabaseBtn" class="btn-secondary" style="padding:4px 10px; font-size:0.74rem;">Test Cloud Sync</button>
+                  <span id="supabaseStatusText" style="font-size:0.72rem; color:var(--text-muted);">Local Only</span>
+                </div>
+              </div>
+
+              <div class="form-group">
                 <label for="coachEmailInput">Physiotherapist / Coach Email:</label>
                 <input type="email" id="coachEmailInput" class="form-input" placeholder="physio@sportsclinic.com" />
               </div>

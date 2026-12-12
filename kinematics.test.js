@@ -17,6 +17,7 @@ import {
 import { ReportGenerator } from './reportGenerator.js';
 import { AuthManager } from './auth.js';
 import { AlertManager } from './alertManager.js';
+import { SupabaseClient } from './supabaseClient.js';
 
 describe('kinematics math functions', () => {
   it('calculateAngle should compute the correct angle between 3 points', () => {
@@ -258,6 +259,15 @@ describe('kinematics math functions', () => {
     expect(stats.mae).toBe(1.25);
     expect(stats.maxError).toBe(2);
     expect(stats.bias).toBe(0.25);
+  });
+
+  it('SupabaseClient should default to project URL and validate anon key configuration', () => {
+    const client = new SupabaseClient();
+    expect(client.url).toContain('supabase.co');
+    expect(client.isConfigured()).toBe(false);
+    client.configure('https://kvmwraoffopflettlbnm.supabase.co/', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test_anon_key_123456');
+    expect(client.url).toBe('https://kvmwraoffopflettlbnm.supabase.co');
+    expect(client.isConfigured()).toBe(true);
   });
 });
 
