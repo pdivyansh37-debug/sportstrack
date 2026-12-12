@@ -254,6 +254,57 @@
         </div>
       </div>
 
+      <!-- Stitch Video Simulation Mode Bar (Visible in Demo Simulation Mode) -->
+      <div id="simulationControlBar" class="video-scrubber-bar simulation-bar">
+        <div class="sim-bar-grid">
+          <div class="sim-field">
+            <label for="simClipSelect">SIMULATION CLIP</label>
+            <select id="simClipSelect" class="custom-select">
+              <option value="squat">Barbell_Squat_Pro.mp4</option>
+              <option value="deadlift">Deadlift_RDL_Hinge.mp4</option>
+              <option value="drop_jump">Box_Jump_Landing.mp4</option>
+              <option value="bicep_curl">Bicep_Curl_Tempo.mp4</option>
+              <option value="lunge">Split_Lunge_Form.mp4</option>
+              <option value="seated_press">Seated_Press_Rehab.mp4</option>
+            </select>
+          </div>
+          <div class="sim-field">
+            <label for="simScenarioSelect">FORM SCENARIO</label>
+            <select id="simScenarioSelect" class="custom-select">
+              <option value="optimal">Optimal Alignment (Safe)</option>
+              <option value="valgus">Moderate Valgus / Flaw</option>
+            </select>
+          </div>
+          <div class="sim-field">
+            <label>PLAYBACK SPEED</label>
+            <div class="speed-chips" id="simSpeedChips">
+              <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.25">0.25x</button>
+              <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.5">0.5x</button>
+              <button type="button" class="speed-chip sim-speed-chip active" data-sim-speed="1">1.0x</button>
+            </div>
+          </div>
+          <div class="sim-field sim-loop-field">
+            <label>LOOP CLIP</label>
+            <button type="button" id="simLoopToggleBtn" class="toggle-chip active">AUTO-REPLAY</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stitch Off-Cam / Privacy Shield Bar (Visible when Digital Twin Privacy Mode is active) -->
+      <div id="offCamPrivacyBar" class="video-scrubber-bar offcam-privacy-bar" style="display: none;">
+        <div class="offcam-kv-group">
+          <div class="offcam-kv">
+            <span class="offcam-k">VIDEO INPUT</span>
+            <strong class="offcam-v-safe">DISABLED (PRIVACY)</strong>
+          </div>
+          <div class="offcam-kv">
+            <span class="offcam-k">ACTIVE TELEMETRY</span>
+            <strong>33 World Landmarks • 3D</strong>
+          </div>
+        </div>
+        <button type="button" id="offCamLoadSimBtn" class="btn-secondary" style="font-size: 0.76rem; padding: 6px 12px;">Load Video Simulation</button>
+      </div>
+
       <!-- Viewport Layer Controls Toolbar -->
       <div class="viewport-toolbar">
         <div class="layer-toggles">
@@ -490,6 +541,24 @@
         <p>Tracks jump height, Ground Contact Time, RSI, plus seated Overhead Press &amp; Shadow Boxing.</p>
         <button class="btn-primary proto-launch-btn" data-mode="shield" data-sport="crossfit" data-exercise="drop_jump">Launch</button>
       </div>
+    </div>
+
+    <!-- Trained Gym ML Model & Corrective Exercise Finder -->
+    <div class="studio-table-card gym-finder-card">
+      <div class="studio-table-header" style="flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h3>AI Gym Exercise Classifier &amp; Corrective Library</h3>
+          <p id="gymModelMetaText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+            Trained on 2,918 exercises (megaGymDataset) • Naive Bayes Muscle &amp; Protocol Mapper
+          </p>
+        </div>
+        <div class="gym-finder-controls">
+          <input type="text" id="gymClassifierInput" class="custom-select gym-search-input" placeholder="Search or classify any exercise (e.g. Bulgarian Split Squat, RDL, Face Pull)..." />
+          <button type="button" id="gymClassifyBtn" class="btn-primary">Classify &amp; Match</button>
+        </div>
+      </div>
+      <div id="gymPredictionBanner" class="gym-prediction-banner"></div>
+      <div id="gymFinderResults" class="gym-finder-results"></div>
     </div>
 
     <div class="studio-table-card">

@@ -18,6 +18,7 @@ import { ReportGenerator } from './reportGenerator.js';
 import { AuthManager } from './auth.js';
 import { AlertManager } from './alertManager.js';
 import { SupabaseClient } from './supabaseClient.js';
+import { classifyGymExercise, recommendCorrectiveExercises, GYM_DATASET_STATS } from './gymModel.js';
 
 describe('kinematics math functions', () => {
   it('calculateAngle should compute the correct angle between 3 points', () => {
@@ -293,6 +294,23 @@ describe('kinematics math functions', () => {
 
     const risk = evaluateACLRisk(landmarks, 'bicep_curl', 'hypertrophy');
     expect(risk.feedbacks.some(f => f.includes('Bicep Curl'))).toBe(true);
+  });
+
+  it('classifyGymExercise should predict muscle group, protocol, and return dataset matches', () => {
+    expect(GYM_DATASET_STATS.totalExercises).toBe(2918);
+    const deadliftPred = classifyGymExercise('Barbell Romanian Deadlift');
+    expect(deadliftPred.protocol).toBe('deadlift');
+    expect(deadliftPred.matches.length).toBeGreaterThan(0);
+
+    const curlPred = classifyGymExercise('Dumbbell Hammer Bicep Curl');
+    expect(curlPred.bodyPart).toBe('Biceps');
+    expect(curlPred.protocol).toBe('bicep_curl');
+  });
+
+  it('recommendCorrectiveExercises should return targeted exercises for knee valgus', () => {
+    const recs = recommendCorrectiveExercises({ leftValgus: 16, rightValgus: 9, feedbacks: ['valgus'] }, { limit: 3 });
+    expect(recs.length).toBe(3);
+    expect(recs.some(r => r.bodyPart === 'Abductors' || r.bodyPart === 'Glutes')).toBe(true);
   });
 });
 

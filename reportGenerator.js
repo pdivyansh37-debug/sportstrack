@@ -3,6 +3,8 @@
  * Produces multi-format clinical/performance reports, PDF printing, and native Excel (.xlsx), CSV, JSON exports.
  */
 
+import { recommendCorrectiveExercises } from './gymModel.js';
+
 export class ReportGenerator {
   static escapeHtml(value) {
     return String(value ?? '')
@@ -59,7 +61,7 @@ export class ReportGenerator {
 
     const riskColor = maxRiskScore > 65 ? '#ef4444' : maxRiskScore > 35 ? '#f59e0b' : '#10b981';
 
-    // Corrective Exercise Recommendations
+    // Corrective Exercise Recommendations (Clinical Rules + Trained megaGymDataset ML Model)
     const recommendations = [];
     if (maxValgusCollapse > 12 || asymmetryIndex > 25) {
       recommendations.push({
@@ -67,12 +69,6 @@ export class ReportGenerator {
         target: 'Gluteus Medius & Hip Abductors',
         prescription: '3 sets × 15 reps daily with medium resistance band',
         rationale: 'Strengthens hip external rotators to resist medial dynamic knee collapse (valgus).'
-      });
-      recommendations.push({
-        title: 'Single-Leg Balance & Romanian Deadlifts',
-        target: 'Unilateral Proprioception & Stability',
-        prescription: '3 sets × 10 reps per leg, 3x/week',
-        rationale: 'Equalizes limb asymmetry and improves ankle-knee joint alignment under load.'
       });
     }
 
@@ -85,12 +81,25 @@ export class ReportGenerator {
       });
     }
 
-    recommendations.push({
-      title: 'Nordic Hamstring Curls & Hip Bridges',
-      target: 'Hamstring-to-Quad Ratio (H:Q)',
-      prescription: '3 sets × 8 reps, twice weekly',
-      rationale: 'Hamstrings act as primary secondary stabilizers against anterior tibial translation.'
-    });
+    const mlRecs = recommendCorrectiveExercises(
+      {
+        leftValgus: maxValgusCollapse,
+        rightValgus: maxValgusCollapse,
+        avgKneeFlexion: avgFlexionDepth,
+        asymmetry: asymmetryIndex,
+        feedbacks: maxValgusCollapse > 12 ? ['valgus'] : avgFlexionDepth > 140 ? ['stiff'] : []
+      },
+      { limit: 3 }
+    );
+
+    for (const ex of mlRecs) {
+      recommendations.push({
+        title: `${ReportGenerator.escapeHtml(ex.title)} (${ReportGenerator.escapeHtml(ex.level)} • ${ReportGenerator.escapeHtml(ex.equipment)})`,
+        target: `${ReportGenerator.escapeHtml(ex.bodyPart)} • Dataset Rating ${ex.rating ? `${ex.rating}/10` : 'Verified'}`,
+        prescription: '3 sets × 10–12 controlled reps, 2–3x/week',
+        rationale: ex.description ? ReportGenerator.escapeHtml(ex.description) : 'Targeted neuromuscular reinforcement selected by trained megaGymDataset model.'
+      });
+    }
 
     if (format === 'performance') {
       // Format 2: Sports Performance & Strength Coach Report

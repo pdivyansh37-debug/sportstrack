@@ -28,6 +28,7 @@ import { VoiceCoach } from './voiceCoach.js';
 import { ReportGenerator } from './reportGenerator.js';
 import { AlertManager } from './alertManager.js';
 import { AuthManager } from './auth.js';
+import { classifyGymExercise, GYM_DATASET_STATS } from './gymModel.js';
 import { SupabaseClient } from './supabaseClient.js';
 
 // Landmark Temporal Smoother for High-Accuracy Pose Tracking
@@ -43,6 +44,8 @@ const state = {
   isStreaming: false,
   isDemoRunning: false,
   demoWithValgusFlaw: false,
+  demoSpeed: 1,
+  demoLoop: true,
   isMirrored: true,
 
   // Pro & Long-Range Camera Settings
@@ -227,6 +230,17 @@ const elements = {
   cameraZoomValue: document.getElementById('cameraZoomValue'),
   longRangeToggleBtn: document.getElementById('longRangeToggleBtn'),
   cameraStatusBadge: document.getElementById('cameraStatusBadge'),
+  simulationControlBar: document.getElementById('simulationControlBar'),
+  simClipSelect: document.getElementById('simClipSelect'),
+  simScenarioSelect: document.getElementById('simScenarioSelect'),
+  simLoopToggleBtn: document.getElementById('simLoopToggleBtn'),
+  offCamPrivacyBar: document.getElementById('offCamPrivacyBar'),
+  offCamLoadSimBtn: document.getElementById('offCamLoadSimBtn'),
+  gymClassifierInput: document.getElementById('gymClassifierInput'),
+  gymClassifyBtn: document.getElementById('gymClassifyBtn'),
+  gymPredictionBanner: document.getElementById('gymPredictionBanner'),
+  gymFinderResults: document.getElementById('gymFinderResults'),
+  gymModelMetaText: document.getElementById('gymModelMetaText'),
   
   videoScrubberBar: document.getElementById('videoScrubberBar'),
   videoTimeline: document.getElementById('videoTimeline'),
@@ -846,7 +860,52 @@ function setupEventListeners() {
       if (elements.privacyShieldPill) {
         elements.privacyShieldPill.style.display = state.digitalTwinMode ? 'flex' : 'none';
       }
+      if (elements.offCamPrivacyBar) {
+        elements.offCamPrivacyBar.style.display = state.digitalTwinMode ? 'flex' : 'none';
+      }
       voiceCoach.speak(state.digitalTwinMode ? 'Digital Twin mode active' : 'Video overlay mode active');
+    });
+  }
+
+  if (elements.offCamLoadSimBtn) {
+    elements.offCamLoadSimBtn.addEventListener('click', () => {
+      switchVideoSource('demo');
+      voiceCoach.speak('Loaded video simulation');
+    });
+  }
+
+  if (elements.simClipSelect) {
+    elements.simClipSelect.addEventListener('change', (e) => {
+      state.exerciseId = e.target.value;
+      if (elements.exerciseSelect) elements.exerciseSelect.value = state.exerciseId;
+      repTracker.setExercise(state.exerciseId);
+      syntheticGenerator.frameIndex = 0;
+    });
+  }
+
+  if (elements.simScenarioSelect) {
+    elements.simScenarioSelect.addEventListener('change', (e) => {
+      state.demoWithValgusFlaw = e.target.value === 'valgus';
+      if (elements.toggleFlawBtn) {
+        elements.toggleFlawBtn.classList.toggle('active', state.demoWithValgusFlaw);
+        elements.toggleFlawBtn.textContent = state.demoWithValgusFlaw ? '⚠️ Valgus Flaw: ON' : '✨ Perfect Form: ON';
+      }
+    });
+  }
+
+  document.querySelectorAll('.sim-speed-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.sim-speed-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      state.demoSpeed = parseFloat(chip.dataset.simSpeed) || 1;
+    });
+  });
+
+  if (elements.simLoopToggleBtn) {
+    elements.simLoopToggleBtn.addEventListener('click', () => {
+      state.demoLoop = !state.demoLoop;
+      elements.simLoopToggleBtn.classList.toggle('active', state.demoLoop);
+      elements.simLoopToggleBtn.textContent = state.demoLoop ? 'AUTO-REPLAY' : 'SINGLE PASS';
     });
   }
 
@@ -1610,6 +1669,78 @@ function setupStudioNavigation() {
   if (elements.tabOpenSettingsBtn) {
     elements.tabOpenSettingsBtn.addEventListener('click', openSettingsModal);
   }
+
+  // Gym ML Classifier & Corrective Exercise Finder
+  if (elements.gymModelMetaText) {
+    const v = GYM_DATASET_STATS.validation;
+    elements.gymModelMetaText.textContent =
+      `Trained on ${GYM_DATASET_STATS.totalExercises.toLocaleString()} exercises (${GYM_DATASET_STATS.datasetName}) • ` +
+      `Protocol Acc ${v.protocolAccuracy}% • Muscle Acc ${v.bodyPartAccuracy}% • Level Acc ${v.levelAccuracy}%`;
+  }
+
+  function bindGymLaunchBtn(btn) {
+    btn.addEventListener('click', () => {
+      const protocol = btn.dataset.protocol || 'squat';
+      state.exerciseId = protocol;
+      if (elements.exerciseSelect) elements.exerciseSelect.value = protocol;
+      if (elements.simClipSelect) elements.simClipSelect.value = protocol;
+      repTracker.setExercise(protocol);
+      syntheticGenerator.frameIndex = 0;
+      switchStudioTab('live');
+      voiceCoach.speak(`Launched ${protocol.replace(/_/g, ' ')} tracking`);
+    });
+  }
+
+  const runGymClassifierUI = (queryText = '') => {
+    if (!elements.gymFinderResults || !elements.gymPredictionBanner) return;
+    const res = classifyGymExercise(queryText);
+    const protoLabel = res.protocol.replace(/_/g, ' ').toUpperCase();
+    elements.gymPredictionBanner.innerHTML = `
+      <div>
+        <strong>ML Classification:</strong>
+        <span style="color:var(--cyan-primary); font-family:var(--font-mono); margin-left:6px;">${res.bodyPart}</span>
+        <span style="color:var(--text-dim); margin:0 6px;">•</span>
+        <span>Protocol: <strong style="color:var(--emerald-safe);">${protoLabel}</strong> (${Math.round(res.protocolConfidence * 100)}%)</span>
+        <span style="color:var(--text-dim); margin:0 6px;">•</span>
+        <span>Level: <strong>${res.level}</strong></span>
+      </div>
+      <button type="button" class="btn-secondary gym-launch-pred-btn" data-protocol="${res.protocol}" style="font-size:0.75rem; padding:5px 10px;">
+        Launch ${protoLabel}
+      </button>
+    `;
+
+    elements.gymFinderResults.innerHTML = res.matches.map((m) => `
+      <div class="gym-match-card">
+        <div class="gym-match-top">
+          <span class="proto-tag">${m.bp}</span>
+          <span class="proto-spec">★ ${m.rt ? m.rt.toFixed(1) : '8.5'} • ${m.lvl}</span>
+        </div>
+        <div class="gym-match-title">${m.t}</div>
+        <div class="gym-match-desc">${m.d || 'Targeted movement from trained megaGymDataset catalog.'}</div>
+        <div class="gym-match-meta">
+          <span>${m.eq}</span>
+          <button type="button" class="btn-secondary gym-launch-pred-btn" data-protocol="${m.pr}" style="font-size:0.7rem; padding:4px 9px;">Track Form</button>
+        </div>
+      </div>
+    `).join('');
+
+    elements.gymPredictionBanner.querySelectorAll('.gym-launch-pred-btn').forEach(bindGymLaunchBtn);
+    elements.gymFinderResults.querySelectorAll('.gym-launch-pred-btn').forEach(bindGymLaunchBtn);
+  };
+
+  if (elements.gymClassifyBtn) {
+    elements.gymClassifyBtn.addEventListener('click', () => {
+      runGymClassifierUI(elements.gymClassifierInput?.value || '');
+    });
+  }
+  if (elements.gymClassifierInput) {
+    elements.gymClassifierInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        runGymClassifierUI(elements.gymClassifierInput.value);
+      }
+    });
+  }
+  runGymClassifierUI('Barbell Squat');
 }
 
 function setupVideoRecorder() {
@@ -1947,6 +2078,9 @@ async function switchVideoSource(source) {
   }
   if (elements.proCameraBar) {
     elements.proCameraBar.style.display = source === 'camera' ? 'flex' : 'none';
+  }
+  if (elements.simulationControlBar) {
+    elements.simulationControlBar.style.display = source === 'demo' ? 'flex' : 'none';
   }
   if (elements.compareStage) {
     elements.compareStage.style.display = source === 'compare' ? 'grid' : 'none';
@@ -2314,23 +2448,32 @@ async function handleFileUpload(e) {
 /**
  * Runs synthetic pose simulation
  */
+let demoFrameAccum = 0;
 function startDemoSimulation() {
   if (demoAnimationFrameId) {
     cancelAnimationFrame(demoAnimationFrameId);
     demoAnimationFrameId = null;
   }
   state.isDemoRunning = true;
+  demoFrameAccum = 1;
 
   const runDemo = () => {
     if (state.videoSource !== 'demo') return;
 
     try {
-      const syntheticLandmarks = syntheticGenerator.generateFrame(state.exerciseId, state.demoWithValgusFlaw);
-      
-      onPoseResults({
-        poseLandmarks: syntheticLandmarks,
-        image: null
-      });
+      demoFrameAccum += state.demoSpeed || 1;
+      if (demoFrameAccum >= 1) {
+        demoFrameAccum -= 1;
+        if (!state.demoLoop && syntheticGenerator.frameIndex >= 119) {
+          demoAnimationFrameId = requestAnimationFrame(runDemo);
+          return;
+        }
+        const syntheticLandmarks = syntheticGenerator.generateFrame(state.exerciseId, state.demoWithValgusFlaw);
+        onPoseResults({
+          poseLandmarks: syntheticLandmarks,
+          image: null
+        });
+      }
     } catch (err) {
       console.error('Error during synthetic demo simulation:', err);
     }

@@ -3109,3 +3109,165 @@ main.app-main {
   }
 }
 
+/* ============================================================================
+   STITCH SIMULATION BAR, OFF-CAM PRIVACY BAR & GYM ML CLASSIFIER FINDER
+   ============================================================================ */
+.simulation-bar {
+  padding: 0.65rem 0.85rem;
+}
+
+.sim-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  width: 100%;
+}
+
+.sim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sim-field label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.sim-field .custom-select {
+  width: 100%;
+  font-size: 0.76rem;
+}
+
+.sim-loop-field {
+  align-items: flex-start;
+}
+
+.offcam-privacy-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  border-top: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+.offcam-kv-group {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.offcam-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offcam-k {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.offcam-kv strong {
+  font-size: 0.8rem;
+  font-family: var(--font-mono);
+}
+
+.offcam-v-safe {
+  color: var(--emerald-safe);
+}
+
+.gym-finder-card {
+  margin-bottom: 1.25rem;
+}
+
+.gym-finder-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1 1 360px;
+  max-width: 560px;
+}
+
+.gym-search-input {
+  flex: 1;
+  min-width: 200px;
+  font-size: 0.82rem;
+}
+
+.gym-prediction-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-md);
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  font-size: 0.8rem;
+}
+
+.gym-finder-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
+}
+
+.gym-match-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.gym-match-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-family: var(--font-mono);
+}
+
+.gym-match-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.gym-match-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  flex: 1;
+}
+
+.gym-match-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 900px) {
+  .sim-bar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
