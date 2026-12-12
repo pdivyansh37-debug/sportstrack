@@ -259,8 +259,16 @@ const elements = {
   jumpHeightVal: document.getElementById('jumpHeightVal'),
   gctRsiVal: document.getElementById('gctRsiVal'),
   hangTimeSubtext: document.getElementById('hangTimeSubtext'),
+  hangTimeVal: document.getElementById('hangTimeVal'),
+  impactGVal: document.getElementById('impactGVal'),
+  rsiBadge: document.getElementById('rsiBadge'),
+  valgusLeftBox: document.getElementById('valgusLeftBox'),
+  valgusRightBox: document.getElementById('valgusRightBox'),
+  valgusLeftStatus: document.getElementById('valgusLeftStatus'),
+  valgusRightStatus: document.getElementById('valgusRightStatus'),
   pelvicRotVal: document.getElementById('pelvicRotVal'),
   angularVelSubtext: document.getElementById('angularVelSubtext'),
+  angularVelVal: document.getElementById('angularVelVal'),
   privacyShieldPill: document.getElementById('privacyShieldPill'),
   
   feedbackText: document.getElementById('feedbackText'),
@@ -1536,6 +1544,22 @@ function setupStudioNavigation() {
     }
   });
 
+  document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.sideTab;
+      const panes = {
+        telemetry: document.getElementById('sideTabTelemetry'),
+        less: document.getElementById('sideTabLess'),
+        alerts: document.getElementById('sideTabAlerts')
+      };
+      Object.entries(panes).forEach(([k, el]) => {
+        if (el) el.style.display = k === target ? 'flex' : 'none';
+      });
+    });
+  });
+
   document.querySelectorAll('.proto-launch-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.mode || 'shield';
@@ -2592,6 +2616,23 @@ function updateDashboardUI(riskData, repData, jumpData) {
 
   elements.valgusLeftVal.textContent = `${riskData.valgusLeft}°`;
   elements.valgusRightVal.textContent = `${riskData.valgusRight}°`;
+
+  const updateValgusBox = (box, statusEl, collapse) => {
+    if (!box || !statusEl) return;
+    box.classList.remove('safe', 'caution', 'danger');
+    if (collapse > 12) {
+      box.classList.add('danger');
+      statusEl.textContent = 'HIGH RISK';
+    } else if (collapse > 7) {
+      box.classList.add('caution');
+      statusEl.textContent = 'CAUTION';
+    } else {
+      box.classList.add('safe');
+      statusEl.textContent = 'SAFE';
+    }
+  };
+  updateValgusBox(elements.valgusLeftBox, elements.valgusLeftStatus, riskData.collapseLeft || 0);
+  updateValgusBox(elements.valgusRightBox, elements.valgusRightStatus, riskData.collapseRight || 0);
   elements.flexionDepthVal.textContent = `${riskData.avgFlexion}°`;
   elements.asymmetryVal.textContent = `${riskData.asymmetry}%`;
   elements.trunkLeanVal.textContent = `${riskData.trunkLean}°`;
@@ -2617,7 +2658,11 @@ function updateDashboardUI(riskData, repData, jumpData) {
     const gct = (jumpData && jumpData.groundContactMs) || jumpTracker.lastGroundContactMs || 0;
     const hang = (jumpData && jumpData.hangTimeMs) || jumpTracker.lastHangTimeMs || 0;
     const rsi = (jumpData && jumpData.rsi) || jumpTracker.lastRsi || 0;
+    const impG = (jumpData && jumpData.impactGForce) || state.maxImpactGForce || 0;
     elements.gctRsiVal.textContent = gct > 0 ? `${gct} ms` : '— ms';
+    if (elements.hangTimeVal) elements.hangTimeVal.textContent = hang > 0 ? `${hang} ms` : '— ms';
+    if (elements.impactGVal) elements.impactGVal.textContent = impG ? `${impG} G` : '— G';
+    if (elements.rsiBadge) elements.rsiBadge.textContent = rsi ? `RSI ${rsi}` : 'RSI —';
     if (elements.hangTimeSubtext) {
       elements.hangTimeSubtext.textContent = `Hang: ${hang || '—'} ms • RSI: ${rsi || '—'}`;
     }
@@ -2625,6 +2670,9 @@ function updateDashboardUI(riskData, repData, jumpData) {
 
   if (elements.pelvicRotVal) {
     elements.pelvicRotVal.textContent = `${riskData.pelvicRotation3D || 0}°`;
+  }
+  if (elements.angularVelVal) {
+    elements.angularVelVal.textContent = `${riskData.angularVelocity || 0} °/s`;
   }
   if (elements.angularVelSubtext) {
     elements.angularVelSubtext.textContent = `Velocity: ${riskData.angularVelocity || 0} °/s`;

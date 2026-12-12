@@ -956,6 +956,187 @@ main.app-main {
   }
 }
 
+/* Stitch 3-Tab Right Sidebar */
+.sidebar-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 3px;
+  gap: 3px;
+}
+
+.sidebar-tab-btn {
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 5px;
+  transition: all 0.15s ease;
+}
+
+.sidebar-tab-btn.active {
+  background: var(--bg-card-hover);
+  color: var(--cyan-primary);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.sidebar-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.stitch-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stitch-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.stitch-card-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.stitch-card-sub {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.stitch-asym-tag,
+.stitch-metric-tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--amber-warn);
+}
+
+.stitch-metric-tag {
+  color: var(--text-dim);
+}
+
+.stitch-rsi-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--emerald-safe);
+}
+
+.valgus-pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.valgus-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.valgus-box.safe { border-color: rgba(34, 197, 94, 0.35); }
+.valgus-box.caution { border-color: rgba(245, 158, 11, 0.45); }
+.valgus-box.danger { border-color: rgba(239, 68, 68, 0.55); }
+
+.valgus-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
+
+.valgus-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--emerald-safe);
+}
+
+.valgus-box.caution .valgus-num,
+.valgus-box.caution .valgus-status { color: var(--amber-warn); }
+.valgus-box.danger .valgus-num,
+.valgus-box.danger .valgus-status { color: var(--rose-danger); }
+
+.valgus-status {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--emerald-safe);
+}
+
+.jump-2x2-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.jump-cell {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.55rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jump-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-dim);
+}
+
+.jump-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.kinematics-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.kin-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.kin-kv-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.kin-kv-row strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
 /* Side-by-Side Video Compare Mode */
 .compare-stage {
   display: grid;

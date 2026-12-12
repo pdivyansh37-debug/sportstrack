@@ -275,134 +275,133 @@
       </div>
     </section>
 
-    <!-- Right Column: Telemetry & Risk Sidebar -->
+    <!-- Right Column: Stitch 3-Tab Telemetry & Risk Sidebar -->
     <aside class="dashboard-sidebar">
-      <!-- Speedometer Risk Gauge -->
-      <div class="gauge-card">
-        <div id="gaugeLabel" class="gauge-title">ACL INJURY RISK GAUGE</div>
-        
-        <div class="gauge-container">
-          <svg class="gauge-svg" viewBox="0 0 200 110">
-            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#10b981" />
-                <stop offset="45%" stop-color="#f59e0b" />
-                <stop offset="75%" stop-color="#f97316" />
-                <stop offset="100%" stop-color="#ef4444" />
-              </linearGradient>
-            </defs>
-            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGradient)" stroke-width="14" stroke-linecap="round"/>
-            
-            <g id="gaugeNeedle" style="transform-origin: 100px 100px; transform: rotate(-90deg); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);">
-              <line x1="100" y1="100" x2="100" y2="28" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
-              <circle cx="100" cy="100" r="7" fill="#ffffff"/>
-            </g>
-          </svg>
-
-          <div class="gauge-meter-value">
-            <div id="gaugeNum" class="gauge-num">0%</div>
-          </div>
-        </div>
-        <div id="gaugeStatusBadge" class="gauge-status-badge">Low Risk</div>
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab-btn active" data-side-tab="telemetry">Telemetry</button>
+        <button class="sidebar-tab-btn" data-side-tab="less">LESS &amp; Risk</button>
+        <button class="sidebar-tab-btn" data-side-tab="alerts">Coach &amp; Reps</button>
       </div>
 
-      <!-- Live Coaching Directive Banner -->
-      <div class="feedback-card">
-        <div class="feedback-header">
-          <div class="feedback-title">
-            <span id="coachBeacon" class="coach-beacon"></span>
-            <span>Real-Time Biomechanical Coach</span>
+      <!-- Tab 1: Stitch Telemetry Stack -->
+      <div id="sideTabTelemetry" class="sidebar-tab-pane active">
+        <!-- Card 1: Dynamic Knee Valgus (FPPA) -->
+        <div class="stitch-card">
+          <div class="stitch-card-head">
+            <div>
+              <div class="stitch-card-title">Dynamic Knee Valgus (FPPA)</div>
+              <div class="stitch-card-sub">Frontal plane inward collapse</div>
+            </div>
+            <span class="stitch-asym-tag">ASYM <strong id="asymmetryVal">0%</strong></span>
           </div>
-          <span style="font-size: 0.75rem; color: var(--text-muted);">Live Guidance</span>
+          <div class="valgus-pair-grid">
+            <div id="valgusLeftBox" class="valgus-box safe">
+              <span class="valgus-lbl">LEFT KNEE</span>
+              <span id="valgusLeftVal" class="valgus-num">180°</span>
+              <span id="valgusLeftStatus" class="valgus-status">SAFE</span>
+            </div>
+            <div id="valgusRightBox" class="valgus-box safe">
+              <span class="valgus-lbl">RIGHT KNEE</span>
+              <span id="valgusRightVal" class="valgus-num">180°</span>
+              <span id="valgusRightStatus" class="valgus-status">SAFE</span>
+            </div>
+          </div>
         </div>
-        <div id="feedbackText" class="feedback-content">
-          Optimal joint alignment! Biomechanics look safe.
+
+        <!-- Card 2: Jump & Reactive Strength -->
+        <div class="stitch-card">
+          <div class="stitch-card-head">
+            <div class="stitch-card-title">Jump &amp; Reactive Strength</div>
+            <span class="stitch-rsi-badge" id="rsiBadge">RSI —</span>
+          </div>
+          <div class="jump-2x2-grid">
+            <div class="jump-cell">
+              <span class="jump-lbl">JUMP HEIGHT</span>
+              <span id="jumpHeightVal" class="jump-val">0 cm</span>
+            </div>
+            <div class="jump-cell">
+              <span class="jump-lbl">FLIGHT / HANG</span>
+              <span id="hangTimeVal" class="jump-val">— ms</span>
+            </div>
+            <div class="jump-cell">
+              <span class="jump-lbl">GROUND CONTACT</span>
+              <span id="gctRsiVal" class="jump-val">— ms</span>
+            </div>
+            <div class="jump-cell">
+              <span class="jump-lbl">IMPACT G-FORCE</span>
+              <span id="impactGVal" class="jump-val" style="color: var(--cyan-primary);">— G</span>
+            </div>
+          </div>
+          <span id="hangTimeSubtext" style="display:none;"></span>
+        </div>
+
+        <!-- Card 3: 3D World Kinematics -->
+        <div class="stitch-card">
+          <div class="stitch-card-head">
+            <div class="stitch-card-title">3D World Kinematics</div>
+            <span class="stitch-metric-tag">METRIC 3D</span>
+          </div>
+          <div class="kinematics-kv-list">
+            <div class="kin-kv-row"><span>3D Knee Flexion (Avg)</span><strong id="flexionDepthVal">180°</strong></div>
+            <div class="kin-kv-row"><span>3D Pelvic Axial Rotation</span><strong id="pelvicRotVal">0°</strong></div>
+            <div class="kin-kv-row"><span>Trunk Sway Lean</span><strong id="trunkLeanVal">0°</strong></div>
+            <div class="kin-kv-row"><span>Joint Angular Velocity</span><strong id="angularVelVal" style="color: var(--cyan-primary);">0 °/s</strong></div>
+            <div class="kin-kv-row"><span>Completed Reps / ROM</span><strong><span id="repCountVal">0</span> • <span id="romPercentVal">0%</span> (<span id="repPhaseBadge">IDLE</span>)</strong></div>
+          </div>
+          <span id="angularVelSubtext" style="display:none;"></span>
         </div>
       </div>
 
-      <!-- Kinematics Telemetry Grid -->
-      <div class="telemetry-grid">
-        <div class="telemetry-card">
-          <span class="card-heading">Knee Valgus (L/R)</span>
-          <div class="card-stat">
-            <span id="valgusLeftVal">180°</span>
-            <span class="card-unit">/</span>
-            <span id="valgusRightVal">180°</span>
+      <!-- Tab 2: LESS (0-15) & Risk Gauge -->
+      <div id="sideTabLess" class="sidebar-tab-pane" style="display: none;">
+        <div class="gauge-card">
+          <div id="gaugeLabel" class="gauge-title">FORM &amp; INJURY RISK GAUGE</div>
+          <div class="gauge-container">
+            <svg class="gauge-svg" viewBox="0 0 200 110">
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#10b981" />
+                  <stop offset="45%" stop-color="#f59e0b" />
+                  <stop offset="75%" stop-color="#f97316" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+              </defs>
+              <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGradient)" stroke-width="14" stroke-linecap="round"/>
+              <g id="gaugeNeedle" style="transform-origin: 100px 100px; transform: rotate(-90deg); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);">
+                <line x1="100" y1="100" x2="100" y2="28" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="100" cy="100" r="7" fill="#ffffff"/>
+              </g>
+            </svg>
+            <div class="gauge-meter-value">
+              <div id="gaugeNum" class="gauge-num">0%</div>
+            </div>
           </div>
-          <span class="card-subtext">Frontal Plane Angle (FPPA)</span>
+          <div id="gaugeStatusBadge" class="gauge-status-badge">Low Risk</div>
         </div>
 
-        <div class="telemetry-card">
-          <span class="card-heading">Knee Flexion Depth</span>
-          <div class="card-stat">
-            <span id="flexionDepthVal">180°</span>
+        <div class="stitch-card">
+          <div class="stitch-card-head">
+            <div class="stitch-card-title">LESS Error Score</div>
+            <strong id="lessScoreVal" style="font-family: var(--font-mono); color: var(--emerald-safe);">0/15</strong>
           </div>
-          <span class="card-subtext">Absorption Angle</span>
+          <div class="stitch-card-sub">Landing Error Scoring System (0–4 Optimal, 5+ Elevated Risk)</div>
         </div>
+      </div>
 
-        <div class="telemetry-card">
-          <span class="card-heading">LESS Error Score</span>
-          <div class="card-stat">
-            <span id="lessScoreVal">0/15</span>
+      <!-- Tab 3: Live Biomechanical Coach -->
+      <div id="sideTabAlerts" class="sidebar-tab-pane" style="display: none;">
+        <div class="feedback-card">
+          <div class="feedback-header">
+            <div class="feedback-title">
+              <span id="coachBeacon" class="coach-beacon"></span>
+              <span>Real-Time Biomechanical Coach</span>
+            </div>
+            <span style="font-size: 0.75rem; color: var(--text-muted);">Live Guidance</span>
           </div>
-          <span class="card-subtext">Landing Error System</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Vertical Jump</span>
-          <div class="card-stat" style="color: var(--purple-accent);">
-            <span id="jumpHeightVal">0cm</span>
+          <div id="feedbackText" class="feedback-content">
+            Optimal joint alignment! Biomechanics look safe.
           </div>
-          <span class="card-subtext">Estimated Height</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Limb Asymmetry</span>
-          <div class="card-stat">
-            <span id="asymmetryVal">0%</span>
-          </div>
-          <span class="card-subtext">Bilateral Imbalance</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Trunk Sway Lean</span>
-          <div class="card-stat">
-            <span id="trunkLeanVal">0°</span>
-          </div>
-          <span class="card-subtext">Lateral Lean Offset</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Completed Reps</span>
-          <div class="card-stat" style="color: var(--cyan-primary);">
-            <span id="repCountVal">0</span>
-          </div>
-          <span class="card-subtext">Phase: <strong id="repPhaseBadge" style="color: #fff;">IDLE</strong></span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Ground Contact &amp; RSI</span>
-          <div class="card-stat" style="color: var(--emerald-safe);">
-            <span id="gctRsiVal">— ms</span>
-          </div>
-          <span class="card-subtext" id="hangTimeSubtext">Hang: — ms • RSI: —</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">3D Pelvic Rot &amp; Speed</span>
-          <div class="card-stat">
-            <span id="pelvicRotVal">0°</span>
-          </div>
-          <span class="card-subtext" id="angularVelSubtext">Velocity: 0 °/s</span>
-        </div>
-
-        <div class="telemetry-card">
-          <span class="card-heading">Range of Motion</span>
-          <div class="card-stat">
-            <span id="romPercentVal">0%</span>
-          </div>
-          <span class="card-subtext">Target Exercise ROM</span>
         </div>
       </div>
     </aside>
