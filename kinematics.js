@@ -1366,6 +1366,57 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
         }
 
         // 5b. Cricket Bowling Action (Delivery Stride + Overhead Bowling Arm + Front-Leg Brace)
+        case 'deadlift': {
+          const avgKnee = (calculateKneeFlexion(lHip, lKnee, lAnkle) + calculateKneeFlexion(rHip, rKnee, rAnkle)) / 2;
+          const hipAngle = lShoulder && lHip && lKnee ? calculateAngle2D(lShoulder, lHip, lKnee) : avgKnee;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((180 - hipAngle) / 80) * 100)));
+
+          if (this.currentPhase === 'IDLE' && hipAngle < 145) {
+            this.currentPhase = 'HINGE';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'HINGE' && hipAngle > 168) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Deadlift Hinge',
+              minFlexion: Math.round(hipAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
+              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
+        case 'bicep_curl': {
+          const curlAngle = lShoulder && lElbow && lWrist ? calculateAngle2D(lShoulder, lElbow, lWrist) : 180;
+          this.currentROM = Math.min(100, Math.max(0, Math.round(((170 - curlAngle) / 115) * 100)));
+
+          if (this.currentPhase === 'IDLE' && curlAngle < 90) {
+            this.currentPhase = 'PEAK_FLEX';
+            this.repStartTime = Date.now();
+            this.peakRiskInRep = riskData ? riskData.score : 0;
+          } else if (this.currentPhase === 'PEAK_FLEX' && curlAngle > 150) {
+            this.repCount++;
+            this.currentPhase = 'IDLE';
+            newRepCompleted = true;
+            this.repHistory.push({
+              repNumber: this.repCount,
+              exercise: 'Bicep Curl',
+              minFlexion: Math.round(curlAngle),
+              maxRiskScore: this.peakRiskInRep,
+              peakValgusLeft: 180,
+              peakValgusRight: 180,
+              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
+            });
+          }
+          break;
+        }
+
         case 'cricket_bowling': {
           const armAngle = t * 1.4;
           const isRelease = Math.sin(armAngle) < -0.2;
@@ -1644,4 +1695,144 @@ export function evaluateBodyFraming(landmarks, width = 800, height = 450, option
   }
 
   return { state: 'PERFECT', text: longRange ? '📡 Long-Range Locked' : '🎯 Body Aligned', color: '#10b981' };
+}
+
+
+/**
+ * Tracking confidence: how much we should trust the numbers on screen right now.
+ * Built from MediaPipe's per-landmark visibility on the joints every metric depends on.
+ * Returns a level (HIGH / MEDIUM / LOW), a 0-100 score, and the weakest joints so the UI can
+ * say *why* tracking is shaky ("Left knee hidden") instead of showing a precise-looking number.
+ */
+const CONFIDENCE_JOINTS = [
+  { key: 'LEFT_HIP', label: 'Left hip', weight: 2 },
+  { key: 'RIGHT_HIP', label: 'Right hip', weight: 2 },
+  { key: 'LEFT_KNEE', label: 'Left knee', weight: 2 },
+  { key: 'RIGHT_KNEE', label: 'Right knee', weight: 2 },
+  { key: 'LEFT_ANKLE', label: 'Left ankle', weight: 2 },
+  { key: 'RIGHT_ANKLE', label: 'Right ankle', weight: 2 },
+  { key: 'LEFT_SHOULDER', label: 'Left shoulder', weight: 1 },
+  { key: 'RIGHT_SHOULDER', label: 'Right shoulder', weight: 1 }
+];
+
+export function evaluateTrackingConfidence(landmarks, options = {}) {
+  const { longRange = false } = options;
+  if (!landmarks || landmarks.length < 33) {
+    return { level: 'LOW', score: 0, reliable: false, weakJoints: [], text: 'No body tracked', color: '#ef4444' };
+  }
+
+  // Long-range footage gives lower visibility scores for the same quality, so relax slightly
+  const high = longRange ? 0.6 : 0.75;
+  const medium = longRange ? 0.4 : 0.5;
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+  const weakJoints = [];
+  for (const joint of CONFIDENCE_JOINTS) {
+    const pt = landmarks[POSE_LANDMARKS[joint.key]];
+    // A missing point counts as fully hidden; a point with no visibility field is trusted (synthetic poses)
+    const vis = !pt ? 0 : pt.visibility === undefined ? 1 : Math.max(0, Math.min(1, pt.visibility));
+    weightedSum += vis * joint.weight;
+    totalWeight += joint.weight;
+    if (vis < medium) weakJoints.push(joint.label);
+  }
+
+  const mean = weightedSum / totalWeight;
+  const score = Math.round(mean * 100);
+  let level = 'LOW';
+  // One hidden joint caps the level at MEDIUM; two or more (e.g. a whole leg) is LOW even if the average looks fine
+  if (mean >= high && weakJoints.length === 0) level = 'HIGH';
+  else if (mean >= medium && weakJoints.length <= 1) level = 'MEDIUM';
+
+  const text = level === 'HIGH'
+    ? 'Tracking: Good'
+    : level === 'MEDIUM'
+      ? 'Tracking: Fair'
+      : weakJoints.length
+        ? `Tracking: Poor (${weakJoints.slice(0, 2).join(', ')} hidden)`
+        : 'Tracking: Poor';
+  const color = level === 'HIGH' ? '#10b981' : level === 'MEDIUM' ? '#f59e0b' : '#ef4444';
+
+  return { level, score, reliable: level !== 'LOW', weakJoints, text, color };
+}
+
+/**
+ * Lighting check from a small RGBA pixel sample (e.g. a 32x18 downscale of the video frame).
+ * Pure function so it can be unit tested without a camera.
+ */
+export function analyzeFrameBrightness(rgba) {
+  if (!rgba || rgba.length < 4) {
+    return { state: 'UNKNOWN', pass: null, meanLuma: 0, contrast: 0, text: 'Lighting unknown' };
+  }
+  let sum = 0;
+  let sumSq = 0;
+  const n = Math.floor(rgba.length / 4);
+  for (let i = 0; i < n; i++) {
+    const luma = 0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2];
+    sum += luma;
+    sumSq += luma * luma;
+  }
+  const meanLuma = sum / n;
+  const contrast = Math.sqrt(Math.max(0, sumSq / n - meanLuma * meanLuma));
+  const round = (v) => Math.round(v * 10) / 10;
+
+  if (meanLuma < 55) {
+    return { state: 'DARK', pass: false, meanLuma: round(meanLuma), contrast: round(contrast), text: 'Too dark - add light' };
+  }
+  if (meanLuma > 215) {
+    return { state: 'BRIGHT', pass: false, meanLuma: round(meanLuma), contrast: round(contrast), text: 'Too bright - avoid glare' };
+  }
+  if (contrast < 18) {
+    return { state: 'FLAT', pass: false, meanLuma: round(meanLuma), contrast: round(contrast), text: 'Low contrast - avoid a plain or backlit scene' };
+  }
+  return { state: 'OK', pass: true, meanLuma: round(meanLuma), contrast: round(contrast), text: 'Lighting OK' };
+}
+
+/**
+ * Pre-set camera checklist: "stand back, camera at hip height, whole body in frame" as pass/fail rows.
+ * `lighting` is the result of analyzeFrameBrightness (or null when not measured: that row shows as pending).
+ * Camera height is judged from where the hips sit in the frame, which is a proxy, not a measurement.
+ */
+export function evaluateCameraSetup(landmarks, options = {}) {
+  const { longRange = false, lighting = null } = options;
+  const framing = evaluateBodyFraming(landmarks, 800, 450, { longRange });
+  const confidence = evaluateTrackingConfidence(landmarks, { longRange });
+
+  const nose = landmarks && landmarks[POSE_LANDMARKS.NOSE];
+  const lAnkle = landmarks && landmarks[POSE_LANDMARKS.LEFT_ANKLE];
+  const rAnkle = landmarks && landmarks[POSE_LANDMARKS.RIGHT_ANKLE];
+  const lHip = landmarks && landmarks[POSE_LANDMARKS.LEFT_HIP];
+  const rHip = landmarks && landmarks[POSE_LANDMARKS.RIGHT_HIP];
+  const hasBody = !!(nose && lAnkle && rAnkle && lHip && rHip);
+
+  let heightPass = false;
+  let heightHint = 'Step into view so your head and feet are visible';
+  if (hasBody) {
+    const ankleY = (lAnkle.y + rAnkle.y) / 2;
+    const span = ankleY - nose.y;
+    const hipY = (lHip.y + rHip.y) / 2;
+    const minSpan = longRange ? 0.25 : 0.55;
+    if (nose.y < 0 || ankleY > 1) {
+      heightHint = 'Head or feet cut off - move back or lower the camera';
+    } else if (span < minSpan) {
+      heightHint = 'Too small in frame - move closer';
+    } else if (hipY < 0.35) {
+      heightHint = 'Camera is too low - raise it to hip height';
+    } else if (hipY > 0.65) {
+      heightHint = 'Camera is too high - lower it to hip height';
+    } else {
+      heightPass = true;
+      heightHint = 'Camera height looks right';
+    }
+  }
+
+  const checks = [
+    { id: 'framing', label: 'Body in frame', pass: framing.state === 'PERFECT', hint: framing.state === 'PERFECT' ? 'Body aligned' : framing.text.replace(/^[^A-Za-z]+/, '') },
+    { id: 'height', label: 'Camera at hip height', pass: heightPass, hint: heightHint },
+    { id: 'lighting', label: 'Lighting', pass: lighting ? lighting.pass : null, hint: lighting ? lighting.text : 'Checking light...' },
+    { id: 'tracking', label: 'Tracking quality', pass: confidence.level !== 'LOW', hint: confidence.text }
+  ];
+
+  const ready = checks.every((c) => c.pass === true);
+  return { ready, checks, confidence, framing };
 }
