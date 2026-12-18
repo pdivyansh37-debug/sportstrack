@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateAngle,
+  setVideoAspectRatio,
+  getVideoAspectRatio,
+  calculatePelvicTilt,
   calculateKneeFlexion,
   calculateTrunkLean,
   calculateAsymmetry,
@@ -314,3 +317,60 @@ describe('kinematics math functions', () => {
   });
 });
 
+describe('aspect-ratio corrected angles (16:9 video)', () => {
+  // A real 90 degree knee on 1920x1080 footage: thigh goes sideways 0.1 of the frame height
+  // in pixels, shank goes straight down. In normalized coords x is divided by 1920, y by 1080.
+  const px = (xPx, yPx, w = 1920, h = 1080) => ({ x: xPx / w, y: yPx / h });
+
+  it('reports the true 90 deg angle on 16:9 once the aspect ratio is set', () => {
+    const hip = px(100, 500);
+    const knee = px(0, 500);
+    const ankle = px(0, 600);
+    setVideoAspectRatio(1920, 1080);
+    expect(calculateAngle(hip, knee, ankle)).toBeCloseTo(90, 0);
+    setVideoAspectRatio(1, 1);
+  });
+
+  it('shows the old distortion when the aspect ratio is left at square', () => {
+    const hip = px(100, 500);
+    const knee = px(0, 500);
+    const ankle = px(0, 600);
+    setVideoAspectRatio(1, 1);
+    // Perpendicular limbs survive the distortion, so use a slanted thigh (true angle is 135 deg)
+    const hip2 = px(100, 400);
+    const ankle2 = px(0, 600);
+    const rawSlanted = calculateAngle(hip2, knee, ankle2);
+    setVideoAspectRatio(1920, 1080);
+    const fixedSlanted = calculateAngle(hip2, knee, ankle2);
+    setVideoAspectRatio(1, 1);
+    expect(fixedSlanted).toBeCloseTo(135, 0);
+    expect(Math.abs(rawSlanted - fixedSlanted)).toBeGreaterThan(5);
+  });
+
+  it('gives the same angle for the same pose on 16:9 and 4:3 frames', () => {
+    const pts = [[160, 300], [40, 420], [90, 600]];
+    setVideoAspectRatio(1920, 1080);
+    const a169 = calculateAngle(px(...pts[0]), px(...pts[1]), px(...pts[2]));
+    setVideoAspectRatio(1440, 1080);
+    const a43 = calculateAngle(px(...pts[0], 1440), px(...pts[1], 1440), px(...pts[2], 1440));
+    setVideoAspectRatio(1, 1);
+    // Same pixel geometry, different frame width: corrected angles must match
+    expect(a169).toBeCloseTo(a43, 0);
+  });
+
+  it('keeps legacy square behaviour and rejects invalid sizes', () => {
+    expect(setVideoAspectRatio(0, 0)).toBe(1);
+    expect(setVideoAspectRatio(1920, 1080)).toBeCloseTo(16 / 9, 3);
+    expect(setVideoAspectRatio(5000, 100)).toBe(1);
+    setVideoAspectRatio(1, 1);
+    expect(getVideoAspectRatio()).toBe(1);
+  });
+
+  it('computes pelvic tilt in true pixel geometry on 16:9', () => {
+    const l = px(900, 500);
+    const r = px(1000, 550); // 100px across, 50px down => ~26.6 deg
+    setVideoAspectRatio(1920, 1080);
+    expect(calculatePelvicTilt(l, r)).toBeCloseTo(26.6, 0);
+    setVideoAspectRatio(1, 1);
+  });
+});

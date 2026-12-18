@@ -183,6 +183,26 @@ export class LandmarkSmoother {
 }
 
 /**
+ * MediaPipe landmarks are normalized 0-1 on each axis separately, so on a 16:9 frame one
+ * x-unit spans 1.78x more pixels than one y-unit. Angles computed straight from x/y are
+ * therefore skewed. We keep the source video aspect ratio (width / height) here and scale
+ * x (and z, which MediaPipe expresses in x-scale) into square "height units" before any
+ * angle is taken. Defaults to 1 (square), which leaves old behaviour unchanged.
+ */
+let videoAspectRatio = 1;
+
+export function setVideoAspectRatio(width, height) {
+  const ratio = width > 0 && height > 0 ? width / height : 1;
+  // Ignore absurd values (bad metadata) so one glitch cannot wreck every angle
+  videoAspectRatio = ratio >= 0.3 && ratio <= 4 ? ratio : 1;
+  return videoAspectRatio;
+}
+
+export function getVideoAspectRatio() {
+  return videoAspectRatio;
+}
+
+/**
  * Calculates 2D planar angle between three points with vertex at point B (degrees)
  */
 export function calculateAngle(a, b, c) {
@@ -192,7 +212,8 @@ export function calculateAngle(a, b, c) {
 export function calculateAngle2D(a, b, c) {
   if (!a || !b || !c) return 180;
 
-  const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+  const ar = videoAspectRatio;
+  const radians = Math.atan2(c.y - b.y, (c.x - b.x) * ar) - Math.atan2(a.y - b.y, (a.x - b.x) * ar);
   let angle = Math.abs((radians * 180.0) / Math.PI);
 
   if (angle > 180.0) {
@@ -207,15 +228,16 @@ export function calculateAngle2D(a, b, c) {
 export function calculateAngle3D(a, b, c, depthScale = 1.2) {
   if (!a || !b || !c) return 180;
 
+  const ar = videoAspectRatio;
   const v1 = {
-    x: a.x - b.x,
+    x: (a.x - b.x) * ar,
     y: a.y - b.y,
-    z: ((a.z || 0) - (b.z || 0)) * depthScale
+    z: ((a.z || 0) - (b.z || 0)) * depthScale * ar
   };
   const v2 = {
-    x: c.x - b.x,
+    x: (c.x - b.x) * ar,
     y: c.y - b.y,
-    z: ((c.z || 0) - (b.z || 0)) * depthScale
+    z: ((c.z || 0) - (b.z || 0)) * depthScale * ar
   };
 
   const dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
@@ -285,8 +307,8 @@ export function calculateKneeFlexion(hip, knee, ankle) {
   const angle3D = calculateAngle3D(hip, knee, ankle, 1.4);
 
   // 2. Vertical kinematic leg segment compression
-  const thighLen = Math.hypot(knee.x - hip.x, knee.y - hip.y);
-  const shankLen = Math.hypot(ankle.x - knee.x, ankle.y - knee.y);
+  const thighLen = Math.hypot((knee.x - hip.x) * videoAspectRatio, knee.y - hip.y);
+  const shankLen = Math.hypot((ankle.x - knee.x) * videoAspectRatio, ankle.y - knee.y);
   const totalLegLen = Math.max(0.08, thighLen + shankLen);
   const verticalSpan = Math.max(0.01, Math.abs(ankle.y - hip.y));
   const compressionRatio = Math.min(1.0, verticalSpan / totalLegLen);
@@ -314,7 +336,7 @@ export function calculateTrunkLean(leftShoulder, rightShoulder, leftHip, rightHi
     y: (leftHip.y + rightHip.y) / 2
   };
 
-  const dx = midShoulder.x - midHip.x;
+  const dx = (midShoulder.x - midHip.x) * videoAspectRatio;
   const dy = Math.max(0.01, Math.abs(midShoulder.y - midHip.y));
 
   const leanRadians = Math.atan2(Math.abs(dx), dy);
@@ -326,7 +348,7 @@ export function calculateTrunkLean(leftShoulder, rightShoulder, leftHip, rightHi
  */
 export function calculatePelvicTilt(leftHip, rightHip) {
   if (!leftHip || !rightHip) return 0;
-  const dx = Math.abs(leftHip.x - rightHip.x);
+  const dx = Math.abs(leftHip.x - rightHip.x) * videoAspectRatio;
   const dy = Math.abs(leftHip.y - rightHip.y);
   return Math.round((Math.atan2(dy, Math.max(0.01, dx)) * 180 / Math.PI) * 10) / 10;
 }
@@ -1344,57 +1366,6 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
         }
 
         // 5b. Cricket Bowling Action (Delivery Stride + Overhead Bowling Arm + Front-Leg Brace)
-        case 'deadlift': {
-          const avgKnee = (calculateKneeFlexion(lHip, lKnee, lAnkle) + calculateKneeFlexion(rHip, rKnee, rAnkle)) / 2;
-          const hipAngle = lShoulder && lHip && lKnee ? calculateAngle2D(lShoulder, lHip, lKnee) : avgKnee;
-          this.currentROM = Math.min(100, Math.max(0, Math.round(((180 - hipAngle) / 80) * 100)));
-
-          if (this.currentPhase === 'IDLE' && hipAngle < 145) {
-            this.currentPhase = 'HINGE';
-            this.repStartTime = Date.now();
-            this.peakRiskInRep = riskData ? riskData.score : 0;
-          } else if (this.currentPhase === 'HINGE' && hipAngle > 168) {
-            this.repCount++;
-            this.currentPhase = 'IDLE';
-            newRepCompleted = true;
-            this.repHistory.push({
-              repNumber: this.repCount,
-              exercise: 'Deadlift Hinge',
-              minFlexion: Math.round(hipAngle),
-              maxRiskScore: this.peakRiskInRep,
-              peakValgusLeft: this.peakValgusMoment ? this.peakValgusMoment.valgusLeft : 180,
-              peakValgusRight: this.peakValgusMoment ? this.peakValgusMoment.valgusRight : 180,
-              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
-            });
-          }
-          break;
-        }
-
-        case 'bicep_curl': {
-          const curlAngle = lShoulder && lElbow && lWrist ? calculateAngle2D(lShoulder, lElbow, lWrist) : 180;
-          this.currentROM = Math.min(100, Math.max(0, Math.round(((170 - curlAngle) / 115) * 100)));
-
-          if (this.currentPhase === 'IDLE' && curlAngle < 90) {
-            this.currentPhase = 'PEAK_FLEX';
-            this.repStartTime = Date.now();
-            this.peakRiskInRep = riskData ? riskData.score : 0;
-          } else if (this.currentPhase === 'PEAK_FLEX' && curlAngle > 150) {
-            this.repCount++;
-            this.currentPhase = 'IDLE';
-            newRepCompleted = true;
-            this.repHistory.push({
-              repNumber: this.repCount,
-              exercise: 'Bicep Curl',
-              minFlexion: Math.round(curlAngle),
-              maxRiskScore: this.peakRiskInRep,
-              peakValgusLeft: 180,
-              peakValgusRight: 180,
-              durationMs: this.repStartTime ? (Date.now() - this.repStartTime) : 0
-            });
-          }
-          break;
-        }
-
         case 'cricket_bowling': {
           const armAngle = t * 1.4;
           const isRelease = Math.sin(armAngle) < -0.2;
@@ -1674,4 +1645,3 @@ export function evaluateBodyFraming(landmarks, width = 800, height = 450, option
 
   return { state: 'PERFECT', text: longRange ? '📡 Long-Range Locked' : '🎯 Body Aligned', color: '#10b981' };
 }
-

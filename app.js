@@ -9,6 +9,7 @@ import {
   POSE_LANDMARKS,
   SPORTS_PROFILES,
   calculateAngle,
+  setVideoAspectRatio,
   calculateKneeValgusFPPA,
   calculateKneeFlexion,
   calculateTrunkLean,
@@ -2562,6 +2563,7 @@ function onPoseResults(results) {
       const cCtx = overlay.getContext('2d');
       cCtx.clearRect(0, 0, cw, ch);
       if (results && results.poseLandmarks) {
+        setVideoAspectRatio(vid.videoWidth || 1, vid.videoHeight || 1);
         const risk = evaluateACLRisk(results.poseLandmarks, state.exerciseId, state.currentSport, null, results.poseWorldLandmarks || null);
         compareMetrics[side] = risk;
         drawBiomechanicalSkeleton(cCtx, cw, ch, results.poseLandmarks, risk, vid, false);
@@ -2622,6 +2624,9 @@ function onPoseResults(results) {
     const rawLandmarks = results.poseLandmarks;
     const landmarks = state.videoSource === 'demo' ? rawLandmarks : landmarkSmoother.smooth(rawLandmarks);
     const activeVideo = state.videoSource === 'camera' ? elements.webcam : state.videoSource === 'upload' ? elements.videoUploadPlayer : null;
+    // Landmarks are normalized per-axis, so tell the angle math the real video shape (16:9, 4:3, portrait...).
+    // Demo/synthetic poses are generated in square units, so they use 1.
+    setVideoAspectRatio(activeVideo?.videoWidth || 1, activeVideo?.videoHeight || 1);
     const isMirrored = state.videoSource === 'camera' && state.isMirrored;
     const activeAthlete = athleteManager.getActiveAthlete();
 
