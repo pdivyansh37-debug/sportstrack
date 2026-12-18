@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RepShield • GymForm AI — Strength Biomechanics & Form Studio</title>
-  <meta name="description" content="Real-time AI gym form analyzer, squat & deadlift biomechanics, knee valgus & spine screening, rep velocity, and ML dataset studio." />
-  <meta name="theme-color" content="#00e5ff" />
+  <title>RepShield — Gym form check</title>
+  <meta name="description" content="Check your lifting form with a camera or video: real-time feedback on squats, deadlifts, lunges, jumps and curls." />
+  <meta name="theme-color" content="#121416" />
   <link rel="icon" type="image/jpeg" href="/logo.jpg" />
   <link rel="manifest" href="/manifest.json" />
 
-  <!-- Google Fonts: Pro Sports-Lab Typography -->
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- MediaPipe Pose Dependencies (Pinned Stable CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.4.1675466862/camera_utils.js" crossorigin="anonymous"></script>
@@ -29,45 +29,46 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
 
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
   <!-- Top Navigation Bar -->
   <header class="app-header">
     <div class="brand-wrapper">
       <div class="brand-icon" style="padding:0; overflow:hidden; background:#090b0f;">
-        <img src="/logo.jpg" alt="ACL-Shield Logo" style="width:100%; height:100%; object-fit:cover;" />
+        <img src="/logo.jpg" alt="RepShield logo" style="width:100%; height:100%; object-fit:cover;" />
       </div>
       <div class="brand-text">
         <h1>RepShield</h1>
-        <div class="tagline">GYM BIOMECHANICS STUDIO</div>
+        <div class="tagline">Gym form check</div>
       </div>
     </div>
 
     <!-- Stitch 4-Tab Studio Navigation -->
     <nav class="mode-nav studio-tabs">
-      <button id="navLiveStudio" class="mode-button active" data-tab="live">Live Studio</button>
-      <button id="navVideoCompare" class="mode-button" data-tab="compare">Video Compare</button>
-      <button id="navProtocolsAthletes" class="mode-button" data-tab="protocols">Protocols &amp; Athletes</button>
-      <button id="navClinicalReports" class="mode-button" data-tab="reports">Clinical Reports</button>
+      <button id="navLiveStudio" class="mode-button active" data-tab="live">Train</button>
+      <button id="navVideoCompare" class="mode-button" data-tab="compare">Compare</button>
+      <button id="navProtocolsAthletes" class="mode-button" data-tab="protocols">Exercises &amp; lifters</button>
+      <button id="navClinicalReports" class="mode-button" data-tab="reports">Reports</button>
     </nav>
 
     <!-- Header Actions -->
     <div class="header-actions">
-      <div class="mode-pill-switch" title="Switch Strength Form Screener vs Adaptive Gym Coach">
-        <button id="modeShield" class="mode-sub-btn active">Strength AI</button>
-        <button id="modeFit" class="mode-sub-btn">Adaptive Gym</button>
+      <div class="mode-pill-switch" title="Switch between standard strength checks and the adaptive gym coach">
+        <button id="modeShield" class="mode-sub-btn active">Strength</button>
+        <button id="modeFit" class="mode-sub-btn">Adaptive</button>
       </div>
       <button id="athleteBadgeBtn" class="profile-badge-btn" title="Member / Lifter Profile & Session History">
-        <span class="avatar-circle" id="userHeaderAvatar">👤</span>
+        <span class="avatar-circle" id="userHeaderAvatar" data-keep-emoji><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
         <span class="profile-meta">
           <span class="profile-name" id="athleteHeaderName">Demo Lifter</span>
-          <span class="profile-sport-tag" id="athleteHeaderSport">STRENGTH</span>
+          <span class="profile-sport-tag" id="athleteHeaderSport">Strength</span>
         </span>
       </button>
-      <button id="reportBtn" class="btn-icon btn-report-action" title="Open Clinical Report Modal">
+      <button id="reportBtn" class="btn-icon btn-report-action" title="Open the session report">
         <span class="btn-text">Report</span>
       </button>
-      <button id="settingsBtn" class="btn-icon btn-settings-action" title="System Settings • Voice, Cloud Sync & Alerts">
+      <button id="settingsBtn" class="btn-icon btn-settings-action" title="Settings: voice coach, alerts and cloud sync">
         <span class="btn-text">Settings</span>
       </button>
       <button id="signOutBtn" class="btn-icon" title="Sign Out" style="border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;">
@@ -80,47 +81,47 @@
   <div class="control-ribbon">
     <div class="ribbon-left">
       <div class="selector-group">
-        <label for="sportSelect">Training Focus:</label>
+        <label for="sportSelect">Focus</label>
         <select id="sportSelect" class="custom-select">
-          <option value="strength">🏋️ Powerlifting &amp; Strength</option>
-          <option value="hypertrophy">💪 Hypertrophy &amp; Bodybuilding</option>
-          <option value="crossfit">🔥 CrossFit &amp; Functional</option>
-          <option value="mobility">🧘 Gym Rehab &amp; Mobility</option>
+          <option value="strength">Powerlifting &amp; Strength</option>
+          <option value="hypertrophy">Hypertrophy &amp; Bodybuilding</option>
+          <option value="crossfit">CrossFit &amp; Functional</option>
+          <option value="mobility">Gym Rehab &amp; Mobility</option>
         </select>
       </div>
 
       <div class="selector-group">
-        <label for="exerciseSelect">Gym Exercise:</label>
+        <label for="exerciseSelect">Exercise</label>
         <select id="exerciseSelect" class="custom-select">
           <option value="squat">Barbell / Bodyweight Squat</option>
-          <option value="deadlift">Deadlift &amp; Hip Hinge (RDL)</option>
-          <option value="lunge">Split Squat / Forward Lunge</option>
-          <option value="drop_jump">Box Jump &amp; Plyo (GCT / RSI)</option>
-          <option value="single_leg_squat">Single-Leg Squat Stability</option>
-          <option value="bicep_curl">Bicep Curl (Elbow ROM &amp; Swing)</option>
+          <option value="deadlift">Deadlift &amp; hip hinge (RDL)</option>
+          <option value="lunge">Split squat / lunge</option>
+          <option value="drop_jump">Box jump &amp; plyometrics</option>
+          <option value="single_leg_squat">Single-leg squat</option>
+          <option value="bicep_curl">Bicep curl</option>
         </select>
       </div>
 
       <div id="abilityGroup" class="selector-group" style="display: none;">
-        <label for="abilitySelect">Ability Profile:</label>
+        <label for="abilitySelect">Ability</label>
         <select id="abilitySelect" class="custom-select">
-          <option value="general">Standard Adaptive Calisthenics</option>
-          <option value="seated">Seated & Wheelchair Friendly</option>
-          <option value="rehab">Upper Limb Mobility & Stroke Rehab</option>
+          <option value="general">Standard adaptive calisthenics</option>
+          <option value="seated">Seated &amp; wheelchair friendly</option>
+          <option value="rehab">Upper limb mobility &amp; stroke rehab</option>
         </select>
       </div>
     </div>
 
     <div class="input-source-group">
-      <label>Video Source:</label>
-      <button id="sourceDemoBtn" class="source-btn active">⚡ Demo Simulation</button>
-      <button id="sourceCameraBtn" class="source-btn">📹 Live Webcam</button>
-      <button id="sourceUploadBtn" class="source-btn">📁 Upload Video</button>
-      <button id="sourceCompareBtn" class="source-btn">⚖️ Video Compare</button>
+      <label>Source</label>
+      <button id="sourceDemoBtn" class="source-btn active">Demo</button>
+      <button id="sourceCameraBtn" class="source-btn">Webcam</button>
+      <button id="sourceUploadBtn" class="source-btn">Upload</button>
+      <button id="sourceCompareBtn" class="source-btn">Compare</button>
       <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
-      <button id="toggleFlawBtn" class="source-btn" style="border-color: var(--amber-warn); color: var(--amber-warn);">✨ Perfect Form: ON</button>
-      <button id="mirrorToggleBtn" class="source-btn" style="display: none; border-color: var(--cyan-primary); color: var(--cyan-primary);">🪞 Mirrored: ON</button>
-      <button id="calibrateBtn" class="source-btn" style="display: none; border-color: var(--purple-accent); color: #fff; background: rgba(139, 92, 246, 0.25);">⏱️ Calibrate Body</button>
+      <button id="toggleFlawBtn" class="source-btn" style="border-color: var(--amber-warn); color: var(--amber-warn);">Perfect Form: ON</button>
+      <button id="mirrorToggleBtn" class="source-btn" style="display: none; border-color: var(--cyan-primary); color: var(--cyan-primary);">Mirrored: ON</button>
+      <button id="calibrateBtn" class="source-btn" style="display: none; border-color: var(--purple-accent); color: #fff; background: rgba(139, 92, 246, 0.25);">Calibrate Body</button>
     </div>
   </div>
 
@@ -130,15 +131,15 @@
     <section class="viewport-card">
       <div class="viewport-header">
         <div class="viewport-title">
-          <span>Real-Time Biomechanical Stream</span>
+          <span>Live view</span>
         </div>
         <div class="viewport-header-status">
           <div id="framingPill" class="hud-pill" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">
-            🎯 Body Aligned
+            Body in frame
           </div>
           <div class="live-badge">
             <span class="live-dot"></span>
-            <span>AI Vision Active</span>
+            <span>Tracking on</span>
           </div>
         </div>
       </div>
@@ -147,13 +148,13 @@
         <!-- Floating HUD Overlays -->
         <div class="video-hud-overlay">
           <div class="hud-pill">
-            <span>33-Point Pose</span>
+            <span>Pose tracking</span>
           </div>
           <div id="demoBadge" class="hud-pill demo-pill">
-            <span>Simulator</span>
+            <span>Demo clip</span>
           </div>
           <div id="privacyShieldPill" class="hud-pill" style="display: none; border-color: var(--emerald-safe); color: var(--emerald-safe);">
-            <span>PRIVACY SHIELD • DIGITAL TWIN</span>
+            <span>Privacy mode</span>
           </div>
           <div class="hud-pill">
             <span id="fpsCounter">60 FPS</span>
@@ -170,53 +171,53 @@
 
         <!-- Interactive 3D Camera Orbit & Angle Presets HUD -->
         <div id="twin3dCameraBar" class="twin3d-camera-bar">
-          <span class="twin3d-hint">3D WEBGL • DRAG TO ORBIT 360° • SCROLL ZOOM</span>
+          <span class="twin3d-hint">Drag to rotate, scroll to zoom</span>
           <div class="twin3d-preset-group">
-            <button type="button" class="twin3d-preset-btn active" data-cam-preset="iso">3D Iso</button>
-            <button type="button" class="twin3d-preset-btn" data-cam-preset="front">Front FPPA</button>
-            <button type="button" class="twin3d-preset-btn" data-cam-preset="side">Sagittal Side</button>
-            <button type="button" class="twin3d-preset-btn" data-cam-preset="top">Top Pelvic</button>
+            <button type="button" class="twin3d-preset-btn active" data-cam-preset="iso">3D</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="front">Front</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="side">Side</button>
+            <button type="button" class="twin3d-preset-btn" data-cam-preset="top">Top</button>
           </div>
         </div>
 
         <!-- Side-by-Side Synced Video Compare Stage -->
         <div id="compareStage" class="compare-stage" style="display: none;">
           <div class="compare-pane">
-            <span class="compare-pane-tag">CLIP A • BASELINE</span>
+            <span class="compare-pane-tag">Clip A (baseline)</span>
             <video id="compareVideoA" playsinline loop muted></video>
             <canvas id="compareOverlayA" class="compare-overlay-canvas"></canvas>
-            <button id="loadCompareABtn" class="compare-upload-btn">📁 Load Clip A</button>
+            <button id="loadCompareABtn" class="compare-upload-btn">Load clip A</button>
             <input type="file" id="compareInputA" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
           </div>
           <div class="compare-pane">
-            <span class="compare-pane-tag">CLIP B • CURRENT</span>
+            <span class="compare-pane-tag">Clip B (current)</span>
             <video id="compareVideoB" playsinline loop muted></video>
             <canvas id="compareOverlayB" class="compare-overlay-canvas"></canvas>
-            <button id="loadCompareBBtn" class="compare-upload-btn">📁 Load Clip B</button>
+            <button id="loadCompareBBtn" class="compare-upload-btn">Load clip B</button>
             <input type="file" id="compareInputB" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
           </div>
-          <div id="compareDeltaBar" class="compare-delta-bar">Load Clip A &amp; Clip B for AI Side-by-Side Delta</div>
+          <div id="compareDeltaBar" class="compare-delta-bar">Load both clips to compare them side by side</div>
         </div>
       </div>
 
       <!-- Video Scrubber & Slow-Mo Controls Bar -->
       <div id="videoScrubberBar" class="video-scrubber-bar" style="display: none;">
         <div class="scrubber-timeline-row">
-          <button id="playPauseBtn" class="btn-icon" style="padding: 4px 8px; font-size: 0.75rem;">⏸️ Pause</button>
+          <button id="playPauseBtn" class="btn-icon" style="padding: 4px 8px; font-size: 0.75rem;">Pause</button>
           <input type="range" id="videoTimeline" min="0" max="100" value="0" step="0.1" />
           <span id="timeDisplay" style="font-size: 0.75rem; color: var(--text-muted); font-family: monospace;">0.0s / 0.0s</span>
         </div>
         <div class="scrubber-controls-row">
           <div style="display: flex; align-items: center; gap: 6px;">
-            <button id="stepBackBtn" class="btn-icon" style="padding: 3px 8px; font-size: 0.72rem;">⏮️ Frame</button>
-            <button id="stepFwdBtn" class="btn-icon" style="padding: 3px 8px; font-size: 0.72rem;">Frame ⏭️</button>
+            <button id="stepBackBtn" class="btn-icon" style="padding: 3px 8px; font-size: 0.72rem;">Back</button>
+            <button id="stepFwdBtn" class="btn-icon" style="padding: 3px 8px; font-size: 0.72rem;">Forward</button>
             <div class="speed-chips">
-              <span class="speed-chip" data-speed="0.25">0.25x (Slow-Mo)</span>
+              <span class="speed-chip" data-speed="0.25">0.25x</span>
               <span class="speed-chip" data-speed="0.5">0.5x</span>
               <span class="speed-chip active" data-speed="1.0">1.0x</span>
             </div>
           </div>
-          <button id="freezePeakBtn" class="btn-freeze">⚡ Freeze at Peak Valgus</button>
+          <button id="freezePeakBtn" class="btn-freeze">Jump to worst knee moment</button>
         </div>
       </div>
 
@@ -224,71 +225,75 @@
       <div id="proCameraBar" class="video-scrubber-bar pro-camera-bar" style="display: none;">
         <div class="pro-camera-row">
           <div class="pro-cam-field">
-            <label for="cameraDeviceSelect">📷 Camera:</label>
+            <label for="cameraDeviceSelect">Camera</label>
             <select id="cameraDeviceSelect" class="custom-select pro-cam-select">
-              <option value="">Default Camera</option>
+              <option value="">Default camera</option>
             </select>
-            <button id="flipCameraBtn" class="btn-icon pro-cam-btn" title="Switch Front / Rear Camera">🔄 Flip</button>
+            <button id="flipCameraBtn" class="btn-icon pro-cam-btn" title="Switch front / rear camera">Flip</button>
           </div>
-
-          <div class="pro-cam-field">
-            <label for="cameraQualitySelect">🎞️ Quality:</label>
-            <select id="cameraQualitySelect" class="custom-select pro-cam-select">
-              <option value="720p60">720p • 60 FPS (Balanced)</option>
-              <option value="1080p60" selected>1080p • 60 FPS (Field HD)</option>
-              <option value="4k30">4K • 30 FPS (Long-Range)</option>
-            </select>
-          </div>
-
-          <div class="pro-cam-field">
-            <label for="lightingModeSelect">☀️ Lighting:</label>
-            <select id="lightingModeSelect" class="custom-select pro-cam-select">
-              <option value="auto">Auto Exposure</option>
-              <option value="indoor">Indoor Gym</option>
-              <option value="outdoor">Outdoor Sun</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="pro-camera-row">
-          <div class="pro-cam-field pro-cam-zoom-field">
-            <label for="cameraZoomSlider">🔭 Zoom / ROI:</label>
-            <input type="range" id="cameraZoomSlider" min="1" max="3" step="0.1" value="1" />
-            <span id="cameraZoomValue" class="pro-cam-zoom-val">1.0x</span>
-          </div>
-
           <div class="pro-cam-actions">
-            <button id="longRangeToggleBtn" class="toggle-chip" title="Enables Heavy Pose Model (Complexity 2) & Long-Distance Framing (10-15m)">
-              📡 Long-Range Mode: OFF
-            </button>
             <span id="cameraStatusBadge" class="pro-cam-status">Ready</span>
           </div>
         </div>
+
+        <details class="adv-camera">
+          <summary>More camera options</summary>
+          <div class="pro-camera-row">
+            <div class="pro-cam-field">
+              <label for="cameraQualitySelect">Quality</label>
+              <select id="cameraQualitySelect" class="custom-select pro-cam-select">
+                <option value="720p60">720p, 60 fps (balanced)</option>
+                <option value="1080p60" selected>1080p, 60 fps (sharp)</option>
+                <option value="4k30">4K, 30 fps (long range)</option>
+              </select>
+            </div>
+            <div class="pro-cam-field">
+              <label for="lightingModeSelect">Lighting</label>
+              <select id="lightingModeSelect" class="custom-select pro-cam-select">
+                <option value="auto">Auto exposure</option>
+                <option value="indoor">Indoor gym</option>
+                <option value="outdoor">Outdoor sun</option>
+              </select>
+            </div>
+          </div>
+          <div class="pro-camera-row">
+            <div class="pro-cam-field pro-cam-zoom-field">
+              <label for="cameraZoomSlider">Zoom</label>
+              <input type="range" id="cameraZoomSlider" min="1" max="3" step="0.1" value="1" />
+              <span id="cameraZoomValue" class="pro-cam-zoom-val">1.0x</span>
+            </div>
+            <div class="pro-cam-actions">
+              <button id="longRangeToggleBtn" class="toggle-chip" title="Uses the heavier pose model and wider framing for 10-15 m distance">
+                Long-range mode: OFF
+              </button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- Stitch Video Simulation Mode Bar (Visible in Demo Simulation Mode) -->
       <div id="simulationControlBar" class="video-scrubber-bar simulation-bar">
         <div class="sim-bar-grid">
           <div class="sim-field">
-            <label for="simClipSelect">SIMULATION CLIP</label>
+            <label for="simClipSelect">Demo clip</label>
             <select id="simClipSelect" class="custom-select">
-              <option value="squat">Barbell_Squat_Pro.mp4</option>
-              <option value="deadlift">Deadlift_RDL_Hinge.mp4</option>
-              <option value="drop_jump">Box_Jump_Landing.mp4</option>
-              <option value="bicep_curl">Bicep_Curl_Tempo.mp4</option>
-              <option value="lunge">Split_Lunge_Form.mp4</option>
-              <option value="seated_press">Seated_Press_Rehab.mp4</option>
+              <option value="squat">Barbell squat</option>
+              <option value="deadlift">Deadlift / RDL</option>
+              <option value="drop_jump">Box jump landing</option>
+              <option value="bicep_curl">Bicep curl</option>
+              <option value="lunge">Split lunge</option>
+              <option value="seated_press">Seated press</option>
             </select>
           </div>
           <div class="sim-field">
-            <label for="simScenarioSelect">FORM SCENARIO</label>
+            <label for="simScenarioSelect">Form</label>
             <select id="simScenarioSelect" class="custom-select">
-              <option value="optimal">Optimal Alignment (Safe)</option>
-              <option value="valgus">Moderate Valgus / Flaw</option>
+              <option value="optimal">Good form</option>
+              <option value="valgus">Knees caving in</option>
             </select>
           </div>
           <div class="sim-field">
-            <label>PLAYBACK SPEED</label>
+            <label>Speed</label>
             <div class="speed-chips" id="simSpeedChips">
               <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.25">0.25x</button>
               <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.5">0.5x</button>
@@ -296,8 +301,8 @@
             </div>
           </div>
           <div class="sim-field sim-loop-field">
-            <label>LOOP CLIP</label>
-            <button type="button" id="simLoopToggleBtn" class="toggle-chip active">AUTO-REPLAY</button>
+            <label>Loop</label>
+            <button type="button" id="simLoopToggleBtn" class="toggle-chip active">Auto-replay</button>
           </div>
         </div>
       </div>
@@ -306,27 +311,27 @@
       <div id="offCamPrivacyBar" class="video-scrubber-bar offcam-privacy-bar" style="display: none;">
         <div class="offcam-kv-group">
           <div class="offcam-kv">
-            <span class="offcam-k">VIDEO INPUT</span>
-            <strong class="offcam-v-safe">DISABLED (PRIVACY)</strong>
+            <span class="offcam-k">Video input</span>
+            <strong class="offcam-v-safe">Off (privacy mode)</strong>
           </div>
           <div class="offcam-kv">
-            <span class="offcam-k">ACTIVE TELEMETRY</span>
-            <strong>33 World Landmarks • 3D</strong>
+            <span class="offcam-k">Tracking</span>
+            <strong>33 body points, 3D</strong>
           </div>
         </div>
-        <button type="button" id="offCamLoadSimBtn" class="btn-secondary" style="font-size: 0.76rem; padding: 6px 12px;">Load Video Simulation</button>
+        <button type="button" id="offCamLoadSimBtn" class="btn-secondary" style="font-size: 0.76rem; padding: 6px 12px;">Load demo clip</button>
       </div>
 
       <!-- Viewport Layer Controls Toolbar -->
       <div class="viewport-toolbar">
         <div class="layer-toggles">
-          <button id="toggle3DStageBtn" class="toggle-chip active" title="Toggle interactive Three.js 3D anatomical mannequin stage">3D Model Stage</button>
-          <button id="recordClipBtn" class="toggle-chip record-chip" title="Record composite video with live skeleton & angle overlays">REC Video</button>
-          <button id="toggleDigitalTwin" class="toggle-chip" title="Hide raw video & render Digital Twin motion rig with joint trails">Digital Twin</button>
+          <button id="toggle3DStageBtn" class="toggle-chip active" title="Toggle interactive Three.js 3D anatomical mannequin stage">3D model</button>
+          <button id="recordClipBtn" class="toggle-chip record-chip" title="Record composite video with live skeleton & angle overlays">Record</button>
+          <button id="toggleDigitalTwin" class="toggle-chip" title="Hide the raw video and show the avatar with joint trails">Avatar view</button>
           <button id="toggleSilhouette" class="toggle-chip active">Silhouette</button>
           <button id="toggleSkeleton" class="toggle-chip active">Skeleton</button>
           <button id="toggleAngles" class="toggle-chip active">Angles</button>
-          <button id="toggleGrid" class="toggle-chip active">Axis</button>
+          <button id="toggleGrid" class="toggle-chip active">Axes</button>
         </div>
         <div class="annotate-toolbar" title="Interactive Coach Drawing Tools">
           <button class="annotate-btn active" data-tool="none">View</button>
@@ -342,9 +347,9 @@
     <!-- Right Column: Stitch 3-Tab Telemetry & Risk Sidebar -->
     <aside class="dashboard-sidebar">
       <div class="sidebar-tabs">
-        <button class="sidebar-tab-btn active" data-side-tab="telemetry">Telemetry</button>
-        <button class="sidebar-tab-btn" data-side-tab="less">LESS &amp; Risk</button>
-        <button class="sidebar-tab-btn" data-side-tab="alerts">Coach &amp; Reps</button>
+        <button class="sidebar-tab-btn active" data-side-tab="telemetry">Live metrics</button>
+        <button class="sidebar-tab-btn" data-side-tab="less">Risk</button>
+        <button class="sidebar-tab-btn" data-side-tab="alerts">Coach</button>
       </div>
 
       <!-- Tab 1: Stitch Telemetry Stack -->
@@ -353,19 +358,19 @@
         <div class="stitch-card">
           <div class="stitch-card-head">
             <div>
-              <div class="stitch-card-title">Dynamic Knee Valgus (FPPA)</div>
-              <div class="stitch-card-sub">Frontal plane inward collapse</div>
+              <div class="stitch-card-title" title="Dynamic knee valgus, measured as frontal plane projection angle (FPPA)">Knee alignment</div>
+              <div class="stitch-card-sub">How far each knee caves inward (front view)</div>
             </div>
-            <span class="stitch-asym-tag">ASYM <strong id="asymmetryVal">0%</strong></span>
+            <span class="stitch-asym-tag">Left/right gap <strong id="asymmetryVal">0%</strong></span>
           </div>
           <div class="valgus-pair-grid">
             <div id="valgusLeftBox" class="valgus-box safe">
-              <span class="valgus-lbl">LEFT KNEE</span>
+              <span class="valgus-lbl">Left knee</span>
               <span id="valgusLeftVal" class="valgus-num">180°</span>
               <span id="valgusLeftStatus" class="valgus-status">SAFE</span>
             </div>
             <div id="valgusRightBox" class="valgus-box safe">
-              <span class="valgus-lbl">RIGHT KNEE</span>
+              <span class="valgus-lbl">Right knee</span>
               <span id="valgusRightVal" class="valgus-num">180°</span>
               <span id="valgusRightStatus" class="valgus-status">SAFE</span>
             </div>
@@ -375,24 +380,24 @@
         <!-- Card 2: Jump & Reactive Strength -->
         <div class="stitch-card">
           <div class="stitch-card-head">
-            <div class="stitch-card-title">Jump &amp; Reactive Strength</div>
+            <div class="stitch-card-title">Jump</div>
             <span class="stitch-rsi-badge" id="rsiBadge">RSI —</span>
           </div>
           <div class="jump-2x2-grid">
             <div class="jump-cell">
-              <span class="jump-lbl">JUMP HEIGHT</span>
+              <span class="jump-lbl">Height</span>
               <span id="jumpHeightVal" class="jump-val">0 cm</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">FLIGHT / HANG</span>
+              <span class="jump-lbl">Time in air</span>
               <span id="hangTimeVal" class="jump-val">— ms</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">GROUND CONTACT</span>
+              <span class="jump-lbl">Ground contact</span>
               <span id="gctRsiVal" class="jump-val">— ms</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">IMPACT G-FORCE</span>
+              <span class="jump-lbl" title="Rough estimate from jump height, not a measured force">Landing impact (est.)</span>
               <span id="impactGVal" class="jump-val" style="color: var(--cyan-primary);">— G</span>
             </div>
           </div>
@@ -402,15 +407,15 @@
         <!-- Card 3: 3D World Kinematics -->
         <div class="stitch-card">
           <div class="stitch-card-head">
-            <div class="stitch-card-title">3D World Kinematics</div>
-            <span class="stitch-metric-tag">METRIC 3D</span>
+            <div class="stitch-card-title">Joint measurements</div>
+            <span class="stitch-metric-tag">3D</span>
           </div>
           <div class="kinematics-kv-list">
-            <div class="kin-kv-row"><span>3D Knee Flexion (Avg)</span><strong id="flexionDepthVal">180°</strong></div>
-            <div class="kin-kv-row"><span>3D Pelvic Axial Rotation</span><strong id="pelvicRotVal">0°</strong></div>
-            <div class="kin-kv-row"><span>Trunk Sway Lean</span><strong id="trunkLeanVal">0°</strong></div>
-            <div class="kin-kv-row"><span>Joint Angular Velocity</span><strong id="angularVelVal" style="color: var(--cyan-primary);">0 °/s</strong></div>
-            <div class="kin-kv-row"><span>Completed Reps / ROM</span><strong><span id="repCountVal">0</span> • <span id="romPercentVal">0%</span> (<span id="repPhaseBadge">IDLE</span>)</strong></div>
+            <div class="kin-kv-row"><span>Knee bend (average)</span><strong id="flexionDepthVal">180°</strong></div>
+            <div class="kin-kv-row"><span>Hip rotation</span><strong id="pelvicRotVal">0°</strong></div>
+            <div class="kin-kv-row"><span>Torso lean</span><strong id="trunkLeanVal">0°</strong></div>
+            <div class="kin-kv-row"><span>Joint speed</span><strong id="angularVelVal" style="color: var(--cyan-primary);">0 °/s</strong></div>
+            <div class="kin-kv-row"><span>Reps / range of motion</span><strong><span id="repCountVal">0</span> • <span id="romPercentVal">0%</span> (<span id="repPhaseBadge">IDLE</span>)</strong></div>
           </div>
           <span id="angularVelSubtext" style="display:none;"></span>
         </div>
@@ -419,7 +424,7 @@
       <!-- Tab 2: LESS (0-15) & Risk Gauge -->
       <div id="sideTabLess" class="sidebar-tab-pane" style="display: none;">
         <div class="gauge-card">
-          <div id="gaugeLabel" class="gauge-title">FORM &amp; INJURY RISK GAUGE</div>
+          <div id="gaugeLabel" class="gauge-title">Form risk estimate</div>
           <div class="gauge-container">
             <svg class="gauge-svg" viewBox="0 0 200 110">
               <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
@@ -446,10 +451,10 @@
 
         <div class="stitch-card">
           <div class="stitch-card-head">
-            <div class="stitch-card-title">LESS Error Score</div>
+            <div class="stitch-card-title">Landing score</div>
             <strong id="lessScoreVal" style="font-family: var(--font-mono); color: var(--emerald-safe);">0/15</strong>
           </div>
-          <div class="stitch-card-sub">Landing Error Scoring System (0–4 Optimal, 5+ Elevated Risk)</div>
+          <div class="stitch-card-sub">LESS-inspired estimate from pose angles: 0–4 is good, 5 or more needs attention. Not a clinical LESS result.</div>
         </div>
       </div>
 
@@ -459,9 +464,9 @@
           <div class="feedback-header">
             <div class="feedback-title">
               <span id="coachBeacon" class="coach-beacon"></span>
-              <span>Real-Time Biomechanical Coach</span>
+              <span>Live coach</span>
             </div>
-            <span style="font-size: 0.75rem; color: var(--text-muted);">Live Guidance</span>
+            
           </div>
           <div id="feedbackText" class="feedback-content">
             Optimal joint alignment! Biomechanics look safe.
@@ -474,8 +479,8 @@
     <section class="analytics-section">
       <div class="chart-card">
         <div class="section-title-bar">
-          <h3>Real-Time Kinematic Waveform</h3>
-          <span style="font-size: 0.75rem; color: var(--text-dim);">Dynamic Valgus & Flexion Waveform</span>
+          <h3>Knee angle over time</h3>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Knee caving and bend, per rep</span>
         </div>
         <div class="chart-wrapper">
           <canvas id="telemetryChart"></canvas>
@@ -484,8 +489,8 @@
 
       <div class="history-card">
         <div class="section-title-bar">
-          <h3>Repetition Log & Quality</h3>
-          <span style="font-size: 0.75rem; color: var(--text-dim);">Live Form Grade</span>
+          <h3>Rep log</h3>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Form grade for each rep</span>
         </div>
         <div id="historyList" class="history-list"></div>
       </div>
@@ -494,27 +499,20 @@
     <!-- Global Action Bar -->
     <footer class="action-bar">
       <div class="action-btn-group">
-        <button id="downloadBtn" class="btn-primary" onclick="document.getElementById('reportBtn').click()">
-          <span>📋</span> View Clinical Report
-        </button>
-        <button id="downloadExcelBtn" class="btn-secondary" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">
-          <span>📗</span> Export Excel (.xlsx)
-        </button>
-        <button id="downloadCsvBtn" class="btn-secondary">
-          <span>📊</span> Export CSV
-        </button>
-        <button id="downloadJsonBtn" class="btn-secondary">
-          <span>💾</span> Export JSON
-        </button>
-        <button id="downloadDatasetBtn" class="btn-secondary" title="Export anonymized 3D pose landmarks & labels for ML/validation">
-          <span>🧬</span> Export ML Dataset
-        </button>
+        <button id="downloadBtn" class="btn-primary" onclick="document.getElementById('reportBtn').click()">View report</button>
+        <details class="export-menu">
+          <summary class="btn-secondary">Export data</summary>
+          <div class="export-menu-panel">
+            <button id="downloadExcelBtn" class="btn-secondary">Excel (.xlsx)</button>
+            <button id="downloadCsvBtn" class="btn-secondary">CSV</button>
+            <button id="downloadJsonBtn" class="btn-secondary">JSON</button>
+            <button id="downloadDatasetBtn" class="btn-secondary" title="Anonymized 3D pose points and labels for ML or validation work">ML dataset (anonymized)</button>
+          </div>
+        </details>
       </div>
 
       <div>
-        <button id="resetBtn" class="btn-danger">
-          <span>🔄</span> Reset Session
-        </button>
+        <button id="resetBtn" class="btn-danger">Reset session</button>
       </div>
     </footer>
   </main>
@@ -643,7 +641,7 @@
     <div class="modal-card" style="max-width: 880px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 1.35rem;">⚙️</span>
+          <span style="font-size: 1.35rem;"></span>
           <div>
             <h2>System Settings & Audio / Alerts</h2>
             <div style="font-size: 0.75rem; color: var(--text-dim);">Configure real-time AI voice coach, injury alerts, and incident dispatch channels</div>
@@ -657,7 +655,7 @@
           <!-- Card 1: AI Voice Coach & Audio Guidance -->
           <div class="settings-section-card">
             <div class="section-card-header">
-              <span class="section-icon">🔊</span>
+              <span class="section-icon"></span>
               <div>
                 <h3>AI Voice Coach & Audio Cues</h3>
                 <p>Real-time speech cues and telemetry audio chimes</p>
@@ -711,8 +709,7 @@
               </div>
 
               <div style="margin-top: 0.75rem;">
-                <button type="button" id="testVoiceBtn" class="btn-secondary" style="width: 100%; font-size: 0.8rem;">
-                  🔊 Test Spoken Voice Coach
+                <button type="button" id="testVoiceBtn" class="btn-secondary" style="width: 100%; font-size: 0.8rem;">Test Spoken Voice Coach
                 </button>
               </div>
             </div>
@@ -721,7 +718,7 @@
           <!-- Card 2: Critical Injury Alerts & Notification Dispatch -->
           <div class="settings-section-card">
             <div class="section-card-header">
-              <span class="section-icon">🚨</span>
+              <span class="section-icon"></span>
               <div>
                 <h3>Critical Injury Alerts & Dispatch</h3>
                 <p>Threshold alarms, push notifications & clinic integration</p>
@@ -742,7 +739,7 @@
               <!-- Notification Channels -->
               <div class="setting-row">
                 <div class="setting-info">
-                  <span class="setting-title">📱 Desktop Push Notifications</span>
+                  <span class="setting-title">Desktop Push Notifications</span>
                   <span class="setting-desc">Instant browser notification on critical event</span>
                 </div>
                 <label class="switch-toggle">
@@ -753,7 +750,7 @@
 
               <div class="setting-row">
                 <div class="setting-info">
-                  <span class="setting-title">🚨 Audio Siren & Visual Flasher</span>
+                  <span class="setting-title">Audio Siren & Visual Flasher</span>
                   <span class="setting-desc">High-pitch siren tone and flashing viewport border</span>
                 </div>
                 <label class="switch-toggle">
@@ -764,7 +761,7 @@
 
               <div class="setting-row">
                 <div class="setting-info">
-                  <span class="setting-title">💬 Webhook Dispatch (EHR / Discord / Slack)</span>
+                  <span class="setting-title">Webhook Dispatch (EHR / Discord / Slack)</span>
                   <span class="setting-desc">Dispatch payload to clinical endpoint or coach channel</span>
                 </div>
                 <label class="switch-toggle">
@@ -803,8 +800,8 @@
               </div>
 
               <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap;">
-                <button type="button" id="requestNotifPermBtn" class="btn-secondary" style="flex: 1; font-size: 0.78rem;">🔔 Allow Push</button>
-                <button type="button" id="testAlertBtn" class="btn-danger" style="flex: 1; font-size: 0.78rem;">⚡ Test Siren Alert</button>
+                <button type="button" id="requestNotifPermBtn" class="btn-secondary" style="flex: 1; font-size: 0.78rem;">Allow Push</button>
+                <button type="button" id="testAlertBtn" class="btn-danger" style="flex: 1; font-size: 0.78rem;">Test Siren Alert</button>
               </div>
             </div>
           </div>
@@ -814,11 +811,10 @@
         <div class="incident-log-container" style="margin-top: 1.25rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
             <div style="display: flex; align-items: center; gap: 6px;">
-              <span style="font-size: 0.95rem;">🚨</span>
+              <span style="font-size: 0.95rem;"></span>
               <h3 style="color: var(--cyan-primary); font-size: 0.9rem; font-weight: 700;">Recent Injury Risk Incident Log</h3>
             </div>
-            <button id="sendEmailAlertBtn" class="btn-secondary" style="font-size: 0.75rem; padding: 4px 10px; border-color: var(--cyan-primary); color: var(--cyan-primary);">
-              📧 Email Summary to Physio
+            <button id="sendEmailAlertBtn" class="btn-secondary" style="font-size: 0.75rem; padding: 4px 10px; border-color: var(--cyan-primary); color: var(--cyan-primary);">Email Summary to Physio
             </button>
           </div>
           <div id="incidentLogsList" class="incident-history-list" style="max-height: 180px; overflow-y: auto;">
@@ -828,7 +824,7 @@
       </div>
 
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-        <button id="saveSettingsBtn" class="btn-primary" style="padding: 9px 24px;">💾 Save Settings</button>
+        <button id="saveSettingsBtn" class="btn-primary" style="padding: 9px 24px;">Save Settings</button>
         <button id="closeSettingsModalFooterBtn" class="btn-secondary">Close</button>
       </div>
     </div>
@@ -842,9 +838,9 @@
           <h2>Biomechanical Assessment Report</h2>
           <div class="selector-group" style="margin-bottom: 0;">
             <select id="reportFormatSelect" class="custom-select" style="font-size: 0.8rem; padding: 4px 10px;">
-              <option value="clinical">🩺 Clinical Orthopedic Report</option>
-              <option value="performance">⚡ Athletic Performance Summary</option>
-              <option value="patient">🏃 Patient / Athlete Summary Card</option>
+              <option value="clinical">Clinical Orthopedic Report</option>
+              <option value="performance">Athletic Performance Summary</option>
+              <option value="patient">Patient / Athlete Summary Card</option>
             </select>
           </div>
         </div>
@@ -853,10 +849,10 @@
       <div id="reportContent" class="modal-body"></div>
       <div class="modal-footer">
         <button id="modalExcelBtn" class="btn-secondary" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">
-          <span>📗</span> Download Excel (.xlsx)
+          <span></span> Download Excel (.xlsx)
         </button>
         <button id="printReportBtn" class="btn-primary">
-          <span>🖨️</span> Print / Save PDF
+          <span></span> Print / Save PDF
         </button>
       </div>
     </div>
@@ -867,7 +863,7 @@
     <div class="modal-card" style="max-width: 960px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.35rem;">👤</span>
+          <span style="font-size: 1.35rem;"></span>
           <div>
             <h2>Athlete Profile & Movement History</h2>
             <div style="font-size: 0.75rem; color: var(--text-dim);">Manage athlete attributes, sports profile, injury records & rehabilitation logs</div>
@@ -883,8 +879,7 @@
                 <label style="font-size: 0.82rem; font-weight: 600; color: var(--cyan-primary);">Active Profile:</label>
                 <select id="athleteSelectDropdown" class="custom-select" style="min-width: 180px;"></select>
               </div>
-              <button type="button" id="addNewAthleteBtn" class="btn-secondary" style="font-size: 0.75rem; padding: 4px 10px;">
-                ➕ New Profile
+              <button type="button" id="addNewAthleteBtn" class="btn-secondary" style="font-size: 0.75rem; padding: 4px 10px;">New Profile
               </button>
             </div>
             
@@ -896,12 +891,12 @@
               <div class="form-group">
                 <label>Primary Sport:</label>
                 <select id="newAthleteSport" class="custom-select form-input">
-                  <option value="basketball">🏀 Basketball</option>
-                  <option value="football">⚽ Football / Soccer</option>
-                  <option value="badminton">🏸 Badminton / Volleyball</option>
-                  <option value="running">🏃 Athletics / Track</option>
-                  <option value="skiing">🎿 Skiing / Winter Sports</option>
-                  <option value="general">🧘 General Fitness / Rehab</option>
+                  <option value="basketball">Basketball</option>
+                  <option value="football">Football / Soccer</option>
+                  <option value="badminton">Badminton / Volleyball</option>
+                  <option value="running">Athletics / Track</option>
+                  <option value="skiing">Skiing / Winter Sports</option>
+                  <option value="general">General Fitness / Rehab</option>
                 </select>
               </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
@@ -922,8 +917,8 @@
                 <input type="text" id="newAthleteInjury" class="form-input" placeholder="e.g. Right ACL Reconstruction 8 months ago" />
               </div>
               <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
-                <button type="submit" class="btn-primary" style="flex: 1;">💾 Save Profile Details</button>
-                <button type="button" id="deleteAthleteBtn" class="btn-danger" style="padding: 8px 14px;" title="Delete Profile">🗑️</button>
+                <button type="submit" class="btn-primary" style="flex: 1;">Save Profile Details</button>
+                <button type="button" id="deleteAthleteBtn" class="btn-danger" style="padding: 8px 14px;" title="Delete Profile"></button>
               </div>
             </form>
           </div>
@@ -1230,6 +1225,49 @@
       </div>
     </div>
   </div>
+
+  <script>
+    /* Removes decorative emoji from labels that app.js writes at runtime.
+       Safe to delete once the emoji are removed from the strings inside app.js.
+       Skips the login screen and anything marked data-keep-emoji. */
+    (function () {
+      var RE = /(?![\u00A9\u00AE\u2122])\p{Extended_Pictographic}|[\uFE0F\u200D]/gu;
+      var LEAD = /^\s*\p{Extended_Pictographic}/u;
+      var SKIP = 'script,style,textarea,input,#loginPortal,#googleConfigModal,#forgotPassModal,[data-keep-emoji]';
+      function clean(node) {
+        var v = node.nodeValue;
+        if (!v || !RE.test(v)) { RE.lastIndex = 0; return; }
+        RE.lastIndex = 0;
+        var lead = LEAD.test(v);
+        var nv = v.replace(RE, '');
+        if (lead) nv = nv.replace(/^\s+/, '');
+        if (nv !== v) node.nodeValue = nv;
+      }
+      function walk(root) {
+        if (root.nodeType === 3) { if (!root.parentElement || !root.parentElement.closest(SKIP)) clean(root); return; }
+        if (root.nodeType !== 1 || root.closest(SKIP)) return;
+        var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        var n, list = [];
+        while ((n = w.nextNode())) { if (!n.parentElement.closest(SKIP)) list.push(n); }
+        list.forEach(clean);
+      }
+      var queued = false, pending = [];
+      new MutationObserver(function (muts) {
+        muts.forEach(function (m) {
+          if (m.type === 'characterData') pending.push(m.target);
+          else m.addedNodes.forEach(function (n) { pending.push(n); });
+        });
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+          queued = false;
+          var batch = pending; pending = [];
+          batch.forEach(walk);
+        });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      walk(document.body);
+    })();
+  </script>
 
   <script type="module" src="app.js"></script>
 </body>
