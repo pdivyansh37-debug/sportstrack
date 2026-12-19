@@ -115,7 +115,7 @@ export class AthleteProfileManager {
       sessionId: 'sess_' + Date.now(),
       date: new Date().toLocaleDateString(),
       time: new Date().toLocaleTimeString(),
-      mode: sessionSummary.mode || 'ACL-Shield',
+      mode: sessionSummary.mode || 'Strength AI',
       sport: sessionSummary.sport || athlete.sport,
       exercise: sessionSummary.exercise || 'Squat Assessment',
       durationSeconds: sessionSummary.durationSeconds || 0,

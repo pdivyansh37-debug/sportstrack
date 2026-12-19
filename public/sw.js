@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acl-shield-field-v2';
+const CACHE_NAME = 'repshield-v3';
 const APP_SHELL = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {

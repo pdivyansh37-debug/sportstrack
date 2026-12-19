@@ -135,6 +135,7 @@
           <span>Live analysis</span>
         </div>
         <div class="viewport-header-status">
+          <div id="confidenceBadge" class="hud-pill" title="How clearly the camera can see your joints">Tracking: waiting</div>
           <div id="framingPill" class="hud-pill" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">Body Aligned
           </div>
           <div class="live-badge">
@@ -159,6 +160,11 @@
           <div class="hud-pill">
             <span id="fpsCounter">60 FPS</span>
           </div>
+        </div>
+
+        <div id="setupGuide" class="setup-guide" hidden aria-live="polite">
+          <strong>Camera setup</strong>
+          <ul id="setupChecks"></ul>
         </div>
 
         <!-- Video Feeds & Canvases -->
@@ -354,7 +360,7 @@
           <div class="stitch-card-head">
             <div>
               <div class="stitch-card-title">Dynamic Knee Valgus (FPPA)</div>
-              <div class="stitch-card-sub">Frontal plane inward collapse</div>
+              <div class="stitch-card-sub">Estimated from one camera view; best filmed from the front</div>
             </div>
             <span class="stitch-asym-tag">ASYM <strong id="asymmetryVal">0%</strong></span>
           </div>
@@ -942,14 +948,14 @@
             </svg>
           </div>
           <div>
-            <h1 class="login-brand-title">ACL‑Shield • AdaptiFit</h1>
+            <h1 class="login-brand-title">RepShield</h1>
             <div class="login-brand-subtitle">AI Sports Biomechanics & Inclusive Movement Lab</div>
           </div>
         </div>
 
         <div class="login-hero-pitch">
           <h2>Clinical AI Vision & Athletic Movement Intelligence</h2>
-          <p>Real-time 60 FPS multi-sport kinematics for knee valgus (FPPA) screening, LESS scoring, ground impact dissipation, and inclusive adaptive fitness.</p>
+          <p>Check your lifting form from a camera or video. Get joint angles, rep counts and a shareable report for every set.</p>
         </div>
 
         <div class="login-features-list">
@@ -957,7 +963,7 @@
             <span class="feature-icon"></span>
             <div>
               <strong>Dynamic Knee Valgus (FPPA) Screening</strong>
-              <span>Sub-degree frontal plane angular collapse tracking for non-contact ACL strain prevention</span>
+              <span>Estimates inward knee collapse from one camera view</span>
             </div>
           </div>
           <div class="login-feature-item">
@@ -978,7 +984,7 @@
             <span class="feature-icon"></span>
             <div>
               <strong>Longitudinal Reports & Excel Export</strong>
-              <span>Multi-sheet session telemetry logs with automated clinical PDF summaries</span>
+              <span>Excel, CSV and PDF reports for each session</span>
             </div>
           </div>
         </div>

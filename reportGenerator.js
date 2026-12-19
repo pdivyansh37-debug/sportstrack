@@ -3,9 +3,13 @@
  * Produces multi-format clinical/performance reports, PDF printing, and native Excel (.xlsx), CSV, JSON exports.
  */
 
-import { recommendCorrectiveExercises } from './gymModel.js';
+let gymModel = null; // loaded on demand via ReportGenerator.preload()
 
 export class ReportGenerator {
+  static async preload() {
+    if (!gymModel) gymModel = await import('./gymModel.js');
+  }
+
   static escapeHtml(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;')
@@ -23,7 +27,7 @@ export class ReportGenerator {
       athleteName: rawAthleteName = 'Lifter',
       clinicName: rawClinicName = 'RepShield',
       sport: rawSport = 'Basketball',
-      mode: rawMode = 'ACL-Shield',
+      mode: rawMode = 'Strength AI',
       exerciseName: rawExerciseName = 'Drop Jump / Squat Assessment',
       durationSeconds = 0,
       totalReps = 0,
@@ -81,7 +85,7 @@ export class ReportGenerator {
       });
     }
 
-    const mlRecs = recommendCorrectiveExercises(
+    const mlRecs = (gymModel ? gymModel.recommendCorrectiveExercises : () => [])(
       {
         leftValgus: maxValgusCollapse,
         rightValgus: maxValgusCollapse,
@@ -401,7 +405,7 @@ img{max-width:100%}@media print{body{margin:0}}`;
     const summaryData = [
       { Metric: 'Athlete Name', Value: sessionData.athleteName || 'Lifter' },
       { Metric: 'Sport Mode', Value: sessionData.sport || 'Basketball' },
-      { Metric: 'Assessment Mode', Value: sessionData.mode || 'ACL-Shield' },
+      { Metric: 'Assessment Mode', Value: sessionData.mode || 'Strength AI' },
       { Metric: 'Protocol', Value: sessionData.exerciseName || 'Squat Assessment' },
       { Metric: 'Assessment Date', Value: sessionData.timestamp || new Date().toLocaleString() },
       { Metric: 'Duration (Seconds)', Value: sessionData.durationSeconds || 0 },
@@ -508,7 +512,7 @@ img{max-width:100%}@media print{body{margin:0}}`;
   /**
    * Exports anonymized 3D pose landmarks & biomechanical labels for ML/validation datasets
    */
-  static downloadDatasetJSON(frames, meta = {}, filename = 'acl_shield_dataset.json') {
+  static downloadDatasetJSON(frames, meta = {}, filename = 'repshield_dataset.json') {
     const payload = {
       schema: 'acl-shield-pose-dataset-v1',
       exportedAt: new Date().toISOString(),

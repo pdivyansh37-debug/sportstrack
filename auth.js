@@ -1,5 +1,5 @@
 /**
- * ACL-Shield & AdaptiFit Authentication Manager
+ * RepShield Authentication Manager
  * Handles Google OAuth 2.0 (Google Identity Services), Email/Password Authentication,
  * Session Persistence, and Google Cloud Client ID Configuration.
  */

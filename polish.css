@@ -59,3 +59,12 @@ button,.toggle-chip,.source-btn,.speed-chip,select{min-height:32px;cursor:pointe
   .bio-report *{color:#111!important;background:transparent!important;border-color:#ccc!important;box-shadow:none!important}
   .bio-report .summary-card,.bio-report .report-section{break-inside:avoid}
 }
+
+/* Camera setup guide */
+.setup-guide{position:absolute;left:var(--s3);bottom:var(--s3);z-index:5;max-width:min(320px,70%);padding:var(--s3) var(--s4);background:rgba(11,17,20,.88);border:1px solid var(--border-strong);border-radius:var(--radius-lg);font-size:.8rem}
+.setup-guide[hidden]{display:none}
+.setup-guide ul{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;gap:var(--s1)}
+.setup-guide li{padding-left:18px;position:relative;color:var(--text-muted)}
+.setup-guide li::before{content:"";position:absolute;left:0;top:.45em;width:8px;height:8px;border-radius:50%;background:var(--text-dim)}
+.setup-guide li.ok{color:var(--text-main)}.setup-guide li.ok::before{background:var(--emerald-safe)}
+.setup-guide li.bad{color:var(--text-main)}.setup-guide li.bad::before{background:var(--amber-warn)}

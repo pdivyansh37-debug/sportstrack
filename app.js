@@ -1,5 +1,5 @@
 /**
- * ACL-Shield & AdaptiFit Application Controller
+ * RepShield application controller
  * Integrates MediaPipe Pose, Multi-Sport Biomechanical Kinematics, LESS Scoring,
  * Jump Tracking, Video Scrubber, Body Silhouette Stencil, Auto-Calibration,
  * and Real-Time Injury Risk Alert & Dispatch System.
@@ -20,7 +20,9 @@ import {
   JointVelocityTracker,
   RepetitionTracker,
   SyntheticPoseGenerator,
-  LandmarkSmoother
+  LandmarkSmoother,
+  evaluateCameraSetup,
+  analyzeFrameBrightness
 } from './kinematics.js';
 
 import { drawCyberBackdrop, drawBodySilhouetteStencil, drawCenterAlignmentGrid, drawBiomechanicalSkeleton, drawAngleAnnotations, drawJointTrajectoryTrails } from './renderer.js';
@@ -29,7 +31,7 @@ import { VoiceCoach } from './voiceCoach.js';
 import { ReportGenerator } from './reportGenerator.js';
 import { AlertManager } from './alertManager.js';
 import { AuthManager } from './auth.js';
-import { classifyGymExercise, GYM_DATASET_STATS } from './gymModel.js';
+const loadGymModel = () => import('./gymModel.js'); // loaded on first use (large dataset)
 import { BiomechTwin3D } from './twin3d.js';
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import { SupabaseClient } from './supabaseClient.js';
@@ -1019,7 +1021,7 @@ function setupEventListeners() {
     ReportGenerator.downloadJSON({
       athleteMeta: athlete,
       sessionMeta: {
-        mode: state.currentMode === 'shield' ? 'ACL-Shield' : 'AdaptiFit',
+        mode: state.currentMode === 'shield' ? 'Strength AI' : 'Adaptive Gym',
         sport: state.currentSport,
         exercise: state.exerciseId,
         date: new Date().toISOString(),
@@ -1042,7 +1044,7 @@ function setupEventListeners() {
       ReportGenerator.downloadDatasetJSON(
         state.datasetFrames,
         { sport: state.currentSport, exercise: state.exerciseId },
-        `acl_shield_dataset_${state.currentSport}_${state.exerciseId}.json`
+        `repshield_dataset_${state.currentSport}_${state.exerciseId}.json`
       );
     });
   }
@@ -1085,6 +1087,7 @@ function setupEventListeners() {
   if (elements.deleteAthleteBtn) {
     elements.deleteAthleteBtn.addEventListener('click', () => {
       if (confirm('Delete this athlete profile?')) {
+        supabaseClient.deleteAthlete(athleteManager.activeAthleteId);
         athleteManager.deleteAthlete(athleteManager.activeAthleteId);
         updateAthleteUI();
         openAthleteModal();
@@ -1372,7 +1375,7 @@ function handleExcelDownload() {
   const sessionSummary = {
     athleteName: athlete ? athlete.name : 'Athlete / Patient',
     sport: state.currentSport.toUpperCase(),
-    mode: state.currentMode === 'shield' ? 'ACL-Shield' : 'AdaptiFit',
+    mode: state.currentMode === 'shield' ? 'Strength AI' : 'Adaptive Gym',
     exerciseName: elements.exerciseSelect.options[elements.exerciseSelect.selectedIndex].text,
     durationSeconds: duration,
     totalReps: repTracker.repCount,
@@ -1746,12 +1749,12 @@ function setupStudioNavigation() {
   }
 
   // Gym ML Classifier & Corrective Exercise Finder
-  if (elements.gymModelMetaText) {
+  if (elements.gymModelMetaText) loadGymModel().then(({ GYM_DATASET_STATS }) => {
     const v = GYM_DATASET_STATS.validation;
     elements.gymModelMetaText.textContent =
       `Trained on ${GYM_DATASET_STATS.totalExercises.toLocaleString()} exercises (${GYM_DATASET_STATS.datasetName}) • ` +
       `Protocol Acc ${v.protocolAccuracy}% • Muscle Acc ${v.bodyPartAccuracy}% • Level Acc ${v.levelAccuracy}%`;
-  }
+  });
 
   function bindGymLaunchBtn(btn) {
     btn.addEventListener('click', () => {
@@ -1766,8 +1769,9 @@ function setupStudioNavigation() {
     });
   }
 
-  const runGymClassifierUI = (queryText = '') => {
+  const runGymClassifierUI = async (queryText = '') => {
     if (!elements.gymFinderResults || !elements.gymPredictionBanner) return;
+    const { classifyGymExercise } = await loadGymModel();
     const res = classifyGymExercise(queryText);
     const protoLabel = res.protocol.replace(/_/g, ' ').toUpperCase();
     elements.gymPredictionBanner.innerHTML = `
@@ -2569,6 +2573,46 @@ function startDemoSimulation() {
 /**
  * Primary MediaPipe Pose Results Handler
  */
+/* ---------- Camera setup guide & tracking confidence ---------- */
+const lightCanvas = document.createElement('canvas');
+lightCanvas.width = 64; lightCanvas.height = 36;
+let lastSetupCheck = 0, lastLightingAt = 0, lastLighting = null, readySince = 0;
+
+function setConfidenceBadge(confidence) {
+  const badge = document.getElementById('confidenceBadge');
+  if (!badge) return;
+  badge.textContent = confidence ? `Tracking: ${confidence.level.toLowerCase()} (${confidence.score}%)` : 'Tracking: no body found';
+  badge.style.color = confidence ? confidence.color : 'var(--amber-warn)';
+  badge.style.borderColor = badge.style.color;
+}
+
+function updateSetupGuide(landmarks, video) {
+  const now = performance.now();
+  if (now - lastSetupCheck < 400) return;
+  lastSetupCheck = now;
+  if (video && video.videoWidth && now - lastLightingAt > 1500) {
+    lastLightingAt = now;
+    try {
+      const c = lightCanvas.getContext('2d', { willReadFrequently: true });
+      c.drawImage(video, 0, 0, 64, 36);
+      lastLighting = analyzeFrameBrightness(c.getImageData(0, 0, 64, 36).data);
+    } catch (e) { lastLighting = null; }
+  }
+  const setup = evaluateCameraSetup(landmarks, { longRange: state.longRangeMode, lighting: lastLighting });
+  setConfidenceBadge(setup.confidence);
+  const guide = document.getElementById('setupGuide');
+  const list = document.getElementById('setupChecks');
+  if (!guide || !list) return;
+  readySince = setup.ready ? (readySince || now) : 0;
+  guide.hidden = state.videoSource !== 'camera' || (setup.ready && now - readySince > 2000);
+  list.replaceChildren(...setup.checks.map((c) => {
+    const li = document.createElement('li');
+    li.className = c.pass === true ? 'ok' : c.pass === false ? 'bad' : 'wait';
+    li.textContent = `${c.label}: ${c.hint}`;
+    return li;
+  }));
+}
+
 function onPoseResults(results) {
   try {
     if (state.videoSource === 'compare') {
@@ -2634,6 +2678,7 @@ function onPoseResults(results) {
       if (state.showSilhouette) {
         drawBodySilhouetteStencil(ctx, width, height, false);
       }
+      setConfidenceBadge(null);
       if (elements.framingPill) {
         elements.framingPill.textContent = '🔍 Searching for Body...';
         elements.framingPill.style.borderColor = 'var(--amber-warn)';
@@ -2652,6 +2697,8 @@ function onPoseResults(results) {
     setVideoAspectRatio(activeVideo?.videoWidth || 1, activeVideo?.videoHeight || 1);
     const isMirrored = state.videoSource === 'camera' && state.isMirrored;
     const activeAthlete = athleteManager.getActiveAthlete();
+
+    try { updateSetupGuide(landmarks, activeVideo); } catch (e) { console.warn('Setup guide:', e); }
 
     // 1. Evaluate Body Framing & Stencil Fit
     let framing = { state: 'PERFECT', text: '🎯 Body Aligned', color: '#10b981' };
@@ -3280,7 +3327,7 @@ function buildSessionReportData() {
     athleteName: athlete ? athlete.name : 'Athlete / Patient',
     clinicName: alertManager.settings?.clinicName || 'RepShield',
     sport: state.currentSport.toUpperCase(),
-    mode: state.currentMode === 'shield' ? 'ACL-Shield (Injury Screener)' : 'AdaptiFit (Inclusive Coach)',
+    mode: state.currentMode === 'shield' ? 'Strength AI' : 'Adaptive Gym',
     exerciseName: elements.exerciseSelect?.options[elements.exerciseSelect.selectedIndex]?.text || state.exerciseId,
     durationSeconds: duration,
     totalReps: repTracker.repCount,
@@ -3304,7 +3351,8 @@ function buildSessionReportData() {
   };
 }
 
-function showBiomechanicalReport() {
+async function showBiomechanicalReport() {
+  await ReportGenerator.preload();
   const reportData = buildSessionReportData();
   const savedRecord = athleteManager.saveSessionToActiveAthlete(reportData);
   const activeAthlete = athleteManager.getActiveAthlete();
