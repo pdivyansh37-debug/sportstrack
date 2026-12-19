@@ -81,6 +81,9 @@ export class AthleteProfileManager {
     if (athleteData.dominantLeg !== undefined) athlete.dominantLeg = athleteData.dominantLeg;
     if (athleteData.injuryHistory !== undefined) athlete.injuryHistory = athleteData.injuryHistory;
     if (athleteData.notes !== undefined) athlete.notes = athleteData.notes;
+    for (const k of ['goal', 'muscles', 'weightKg', 'heightCm', 'setupDone']) {
+      if (athleteData[k] !== undefined) athlete[k] = athleteData[k];
+    }
     this.save();
     return athlete;
   }
@@ -147,6 +150,8 @@ export class AthleteProfileManager {
       this.athletes.push({
         id: row.id, name: row.name, sport: row.sport, position: row.position,
         dominantLeg: row.dominant_leg, injuryHistory: row.injury_history, notes: row.notes || '',
+        goal: row.goal || undefined, muscles: row.focus_muscles || [], weightKg: row.weight_kg ? Number(row.weight_kg) : undefined,
+        heightCm: row.height_cm ? Number(row.height_cm) : undefined, setupDone: Boolean(row.goal),
         createdAt: new Date(row.created_at).toLocaleDateString(), sessions: []
       });
       changed = true;

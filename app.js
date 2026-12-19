@@ -27,6 +27,8 @@ import {
 
 import { drawCyberBackdrop, drawBodySilhouetteStencil, drawCenterAlignmentGrid, drawBiomechanicalSkeleton, drawAngleAnnotations, drawJointTrajectoryTrails } from './renderer.js';
 import { AthleteProfileManager } from './athleteProfile.js';
+import { TrainingSetup } from './trainingSetup.js';
+import { SetSummaryModal } from './setSummary.js';
 import { VoiceCoach } from './voiceCoach.js';
 import { ReportGenerator } from './reportGenerator.js';
 import { AlertManager } from './alertManager.js';
@@ -108,6 +110,19 @@ const athleteManager = new AthleteProfileManager();
 const voiceCoach = new VoiceCoach();
 const alertManager = new AlertManager();
 const supabaseClient = new SupabaseClient();
+const trainingSetup = new TrainingSetup({
+  athleteManager,
+  onSaved: (athlete) => supabaseClient.syncAthlete(athlete),
+  onApply: ({ goal, exerciseId }) => {
+    const pick = (el, value) => {
+      if (!el || !value || ![...el.options].some((o) => o.value === value)) return;
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    pick(elements.sportSelect, goal);
+    pick(elements.exerciseSelect, exerciseId);
+  }
+});
 const repTracker = new RepetitionTracker('squat');
 const jumpTracker = new JumpKinematicsTracker();
 const velocityTracker = new JointVelocityTracker();
@@ -724,6 +739,7 @@ function handleAuthLogin(user) {
 
   updateUserHeaderUI();
   updateAthleteUI();
+  setTimeout(() => trainingSetup.maybeOpen(), 700);
   
   // Start simulation stream
   switchVideoSource('demo');
@@ -1083,6 +1099,10 @@ function setupEventListeners() {
       renderAthleteHistory();
     });
   }
+
+  document.getElementById('planBtn')?.addEventListener('click', () => trainingSetup.open());
+  const setSummary = new SetSummaryModal(() => repTracker.repHistory);
+  document.getElementById('setSummaryBtn')?.addEventListener('click', () => setSummary.open());
 
   if (elements.deleteAthleteBtn) {
     elements.deleteAthleteBtn.addEventListener('click', () => {

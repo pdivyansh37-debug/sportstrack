@@ -126,7 +126,8 @@ export class SupabaseClient {
 
   static athleteRow = (a) => ({
     id: a.id, name: a.name, sport: a.sport || 'general', position: a.position || 'General',
-    dominant_leg: a.dominantLeg || 'Right', injury_history: a.injuryHistory || 'None', notes: a.notes || ''
+    dominant_leg: a.dominantLeg || 'Right', injury_history: a.injuryHistory || 'None', notes: a.notes || '',
+    goal: a.goal || null, focus_muscles: a.muscles || [], weight_kg: a.weightKg || null, height_cm: a.heightCm || null
   });
 
   static sessionRow = (athleteId, s, payload) => ({
@@ -172,6 +173,11 @@ export class SupabaseClient {
       ]);
       return { athletes, sessions };
     } catch (e) { console.warn('Cloud load failed:', e.message); return null; }
+  }
+
+  async syncAthlete(athlete) {
+    if (!this.isSignedIn() || !athlete) return false;
+    try { await this.#upsert('athletes', [SupabaseClient.athleteRow(athlete)]); return true; } catch { return false; }
   }
 
   async deleteAthlete(id) {

@@ -33,5 +33,8 @@ Vercel and Netlify both run `npm run build` and serve `dist/`.
 ## Stack
 MediaPipe Pose, vanilla JavaScript, Three.js, Chart.js, Vite, Vitest.
 
+## Accuracy validation
+Open `/validation` to log reference vs app angles and see average error, bias and share within 5° and 10°. Export the data as CSV.
+
 ## Status
 Accuracy has not been validated against reference measurements yet. See `VALIDATION_PROTOCOL.md`. Treat all numbers as indicative, not clinical.

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RepShield: accuracy validation</title>
+<style>
+:root{--bg:#0b1114;--card:#121c20;--line:#2a3c42;--text:#e9f0f2;--muted:#9aabb0;--accent:#38bdd0;--bad:#e5484d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Manrope,system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 16px 64px}h1{font-size:1.5rem;margin:0 0 4px}p{color:var(--muted);max-width:68ch}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+input,select,button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:8px;min-height:36px}
+button{cursor:pointer}button.primary{background:var(--accent);color:#04161a;border:0;font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.stats div{display:flex;flex-direction:column}
+.stats strong{font-size:1.4rem;font-variant-numeric:tabular-nums}.stats span{color:var(--muted);font-size:.8rem}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.err{color:var(--bad);min-height:1.4em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Accuracy validation</h1>
+  <p>Compare the angle RepShield shows with a reference measurement of the same frame, such as a protractor on a paused photo. Record one row per measurement. Results stay in this browser until you export them.</p>
+
+  <section aria-labelledby="addTitle">
+    <h2 id="addTitle">Add a measurement</h2>
+    <form id="form">
+      <label>Participant<input id="pid" required maxlength="20" placeholder="P01" /></label>
+      <label>Joint<select id="joint"><option>Knee</option><option>Hip</option><option>Elbow</option><option>Trunk lean</option></select></label>
+      <label>Exercise<select id="exercise"><option>Squat</option><option>Deadlift</option><option>Lunge</option><option>Bicep curl</option><option>Single-leg squat</option></select></label>
+      <label>Reference angle (°)<input id="ref" type="number" step="0.1" min="0" max="360" required /></label>
+      <label>App angle (°)<input id="app" type="number" step="0.1" min="0" max="360" required /></label>
+      <button class="primary" type="submit">Add</button>
+    </form>
+    <p id="err" class="err" role="alert"></p>
+  </section>
+
+  <section aria-labelledby="resTitle">
+    <h2 id="resTitle">Results</h2>
+    <div class="stats" id="stats"></div>
+    <p id="verdict"></p>
+  </section>
+
+  <section aria-labelledby="logTitle">
+    <h2 id="logTitle">Measurements</h2>
+    <table><thead><tr><th>Participant</th><th>Joint</th><th>Exercise</th><th>Reference</th><th>App</th><th>Error</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="row-actions"><button id="csv" type="button">Export CSV</button><button id="clear" type="button">Clear all</button></div>
+  </section>
+</main>
+<script type="module">
+import { agreementStats, verdict } from './validationStats.js';
+const KEY = 'repshield_validation';
+let rows = [];
+try { rows = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { rows = []; }
+const $ = (id) => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* storage unavailable */ } };
+const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
+
+function render() {
+  const tb = $('rows');
+  tb.replaceChildren(...rows.map((r, i) => {
+    const tr = document.createElement('tr');
+    [r.pid, r.joint, r.exercise, `${r.ref}°`, `${r.app}°`, `${f(r.app - r.ref)}°`].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
+    const td = document.createElement('td'); const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Remove';
+    b.setAttribute('aria-label', `Remove measurement ${i + 1}`);
+    b.addEventListener('click', () => { rows.splice(i, 1); save(); render(); });
+    td.append(b); tr.append(td); return tr;
+  }));
+  const s = agreementStats(rows);
+  const people = new Set(rows.map((r) => r.pid)).size;
+  const cells = s ? [['Measurements', s.n], ['Participants', people], ['Average error (MAE)', `${f(s.mae)}°`], ['Bias (app minus reference)', `${f(s.bias)}°`], ['Within 5°', `${s.within5}%`], ['Within 10°', `${s.within10}%`], ['95% range', `${f(s.loaLow)}° to ${f(s.loaHigh)}°`]] : [];
+  $('stats').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'); const a = document.createElement('strong'); const b = document.createElement('span'); a.textContent = v; b.textContent = k; d.append(a, b); return d; }));
+  $('verdict').textContent = verdict(s, people);
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ref = parseFloat($('ref').value), app = parseFloat($('app').value);
+  if (!(ref >= 0 && ref <= 360 && app >= 0 && app <= 360)) { $('err').textContent = 'Enter both angles between 0 and 360 degrees.'; return; }
+  $('err').textContent = '';
+  rows.push({ pid: $('pid').value.trim(), joint: $('joint').value, exercise: $('exercise').value, ref, app });
+  save(); render(); $('ref').value = ''; $('app').value = ''; $('ref').focus();
+});
+$('clear').addEventListener('click', () => { if (rows.length && confirm('Delete all measurements?')) { rows = []; save(); render(); } });
+$('csv').addEventListener('click', () => {
+  const csv = ['participant,joint,exercise,reference_deg,app_deg,error_deg', ...rows.map((r) => [r.pid, r.joint, r.exercise, r.ref, r.app, (r.app - r.ref).toFixed(2)].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'repshield-validation.csv' });
+  document.body.append(a); a.click(); a.remove();
+});
+render();
+</script>
+</body>
+</html>

@@ -38,6 +38,10 @@ create table if not exists public.sessions (
 alter table public.athletes add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
 alter table public.sessions add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
 alter table public.sessions add column if not exists payload jsonb not null default '{}'::jsonb;
+alter table public.athletes add column if not exists goal text;
+alter table public.athletes add column if not exists focus_muscles text[] default '{}';
+alter table public.athletes add column if not exists weight_kg numeric(5,1);
+alter table public.athletes add column if not exists height_cm numeric(5,1);
 alter table public.athletes drop column if exists user_email;
 alter table public.sessions drop column if exists user_email;
 
