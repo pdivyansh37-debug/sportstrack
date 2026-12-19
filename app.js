@@ -167,6 +167,11 @@ const elements = {
   athleteHeaderName: document.getElementById('athleteHeaderName'),
   athleteHeaderSport: document.getElementById('athleteHeaderSport'),
   signOutBtn: document.getElementById('signOutBtn'),
+  profileSideToggleBtn: document.getElementById('profileSideToggleBtn'),
+  profileSideDrawer: document.getElementById('profileSideDrawer'),
+  profileDrawerBackdrop: document.getElementById('profileDrawerBackdrop'),
+  closeProfileDrawerBtn: document.getElementById('closeProfileDrawerBtn'),
+  sideLauncherAvatar: document.getElementById('sideLauncherAvatar'),
   
   // Login Portal Form Elements
   authCardTitle: document.getElementById('authCardTitle'),
@@ -490,6 +495,36 @@ function initAuthUI() {
     elements.signOutBtn.addEventListener('click', handleSignOut);
   }
 
+  // Docked side profile drawer toggle
+  const setProfileDrawerOpen = (open) => {
+    if (elements.profileSideDrawer) elements.profileSideDrawer.hidden = !open;
+    if (elements.profileDrawerBackdrop) elements.profileDrawerBackdrop.hidden = !open;
+    if (elements.profileSideToggleBtn) {
+      elements.profileSideToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  };
+  if (elements.profileSideToggleBtn) {
+    elements.profileSideToggleBtn.addEventListener('click', () => {
+      const isOpen = elements.profileSideDrawer ? !elements.profileSideDrawer.hidden : false;
+      setProfileDrawerOpen(!isOpen);
+    });
+  }
+  if (elements.closeProfileDrawerBtn) {
+    elements.closeProfileDrawerBtn.addEventListener('click', () => setProfileDrawerOpen(false));
+  }
+  if (elements.profileDrawerBackdrop) {
+    elements.profileDrawerBackdrop.addEventListener('click', () => setProfileDrawerOpen(false));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && elements.profileSideDrawer && !elements.profileSideDrawer.hidden) {
+      setProfileDrawerOpen(false);
+    }
+  });
+  ['athleteBadgeBtn', 'planBtn', 'reportBtn', 'settingsBtn', 'signOutBtn'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => setProfileDrawerOpen(false));
+  });
+
   // Tab switcher in login portal
   if (elements.tabSignInBtn && elements.tabSignUpBtn) {
     elements.tabSignInBtn.addEventListener('click', () => {
@@ -712,10 +747,13 @@ function updateUserHeaderUI() {
   }
   if (elements.userHeaderAvatar) {
     if (user.avatarUrl) {
-      elements.userHeaderAvatar.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
+      const avatarImg = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
+      elements.userHeaderAvatar.innerHTML = avatarImg;
+      if (elements.sideLauncherAvatar) elements.sideLauncherAvatar.innerHTML = avatarImg;
     } else {
       const initials = user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || '👤';
       elements.userHeaderAvatar.textContent = initials;
+      if (elements.sideLauncherAvatar) elements.sideLauncherAvatar.textContent = initials;
     }
   }
 }

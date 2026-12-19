@@ -59,25 +59,39 @@
         <button id="modeShield" class="mode-sub-btn active">Strength AI</button>
         <button id="modeFit" class="mode-sub-btn">Adaptive Gym</button>
       </div>
-      <button id="athleteBadgeBtn" class="profile-badge-btn" title="Member / Lifter Profile & Session History">
-        <span class="avatar-circle" id="userHeaderAvatar" data-keep-emoji><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
-        <span class="profile-meta">
-          <span class="profile-name" id="athleteHeaderName">Demo Lifter</span>
-          <span class="profile-sport-tag" id="athleteHeaderSport">STRENGTH</span>
-        </span>
-      </button>
-      <button id="planBtn" class="btn-icon" title="Training type, muscles, weight and height"><span class="btn-text">My plan</span></button>
-      <button id="reportBtn" class="btn-icon btn-report-action" title="Open report">
-        <span class="btn-text">Report</span>
-      </button>
-      <button id="settingsBtn" class="btn-icon btn-settings-action" title="System Settings • Voice, Cloud Sync & Alerts">
-        <span class="btn-text">Settings</span>
-      </button>
-      <button id="signOutBtn" class="btn-icon" title="Sign Out" style="border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;">
-        <span class="btn-text">Sign Out</span>
-      </button>
     </div>
   </header>
+
+  <!-- Side Profile Icon & Slide-Out Account Drawer -->
+  <button id="profileSideToggleBtn" class="profile-side-toggle" type="button" aria-label="Open profile menu" title="Profile &amp; Account">
+    <span class="side-avatar-ring" id="sideLauncherAvatar" data-keep-emoji>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+    </span>
+    <span class="side-toggle-label">Profile</span>
+  </button>
+
+  <div id="profileDrawerBackdrop" class="profile-drawer-backdrop" hidden></div>
+  <aside id="profileSideDrawer" class="profile-side-drawer" aria-label="Profile and account" aria-hidden="true">
+    <div class="profile-drawer-head">
+      <span>Account &amp; Profile</span>
+      <button id="closeProfileDrawerBtn" class="modal-close-btn" type="button" aria-label="Close profile panel">&times;</button>
+    </div>
+
+    <button id="athleteBadgeBtn" class="profile-badge-btn profile-drawer-card" title="Member / Lifter Profile &amp; Session History">
+      <span class="avatar-circle" id="userHeaderAvatar" data-keep-emoji><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
+      <span class="profile-meta">
+        <span class="profile-name" id="athleteHeaderName">Demo Lifter</span>
+        <span class="profile-sport-tag" id="athleteHeaderSport">STRENGTH</span>
+      </span>
+    </button>
+
+    <div class="profile-drawer-actions">
+      <button id="planBtn" class="btn-icon profile-drawer-btn" title="Training type, muscles, weight and height"><span class="btn-text">My plan</span></button>
+      <button id="reportBtn" class="btn-icon btn-report-action profile-drawer-btn" title="Open report"><span class="btn-text">Report</span></button>
+      <button id="settingsBtn" class="btn-icon btn-settings-action profile-drawer-btn" title="System Settings • Voice, Cloud Sync &amp; Alerts"><span class="btn-text">Settings</span></button>
+      <button id="signOutBtn" class="btn-icon profile-drawer-btn profile-drawer-signout" title="Sign Out"><span class="btn-text">Sign Out</span></button>
+    </div>
+  </aside>
 
   <!-- Sub-Header Control Ribbon -->
   <div class="control-ribbon">
