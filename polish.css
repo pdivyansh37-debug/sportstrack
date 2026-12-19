@@ -1,0 +1,61 @@
+/* RepShield polish layer: loads after theme.css. Calmer accent, sentence-case
+   labels, consistent spacing, visible focus, reduced motion, mobile layout. */
+:root{
+  --cyan-primary:#38bdd0; --cyan-glow:transparent; --cyan-tint:rgba(56,189,208,.12); --cyan-line:rgba(56,189,208,.4);
+  --purple-accent:#38bdd0; --indigo-accent:#8fd16a;
+  --emerald-safe:#34b36b; --amber-warn:#e8a33d; --orange-high:#e5793a; --rose-danger:#e5484d;
+  --bg-base:#0b1114; --bg-surface:#0f171a; --bg-card:#121c20; --border-subtle:#1d2b30; --border-strong:#2a3c42;
+  --text-main:#e9f0f2; --text-muted:#9aabb0; --text-dim:#6f8288;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px;
+  --radius-sm:4px; --radius-md:6px; --radius-lg:8px;
+  --focus-ring:0 0 0 2px var(--bg-base),0 0 0 4px var(--cyan-primary);
+}
+body{font-family:var(--font-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;background:var(--bg-base)}
+h1,h2,h3{letter-spacing:-.01em;font-weight:700}
+.tagline,.valgus-lbl,.jump-lbl,.offcam-k,.compare-pane-tag,.stitch-asym-tag,.stitch-metric-tag,.gauge-title,.sim-field label,.selector-group label,.pro-cam-field label{
+  text-transform:none!important;letter-spacing:0!important;font-family:var(--font-body)!important;font-size:.75rem!important;font-weight:600;color:var(--text-muted)}
+.hud-pill,.toggle-chip,.source-btn,.speed-chip{text-transform:none!important;letter-spacing:0!important;font-family:var(--font-body)!important;font-size:.78rem}
+.valgus-num,.jump-val,.gauge-num,.kin-kv-row strong,#timeDisplay,#fpsCounter{font-variant-numeric:tabular-nums}
+.stitch-card,.chart-card,.history-card,.gauge-card,.feedback-card,.viewport-card{border:1px solid var(--border-subtle);box-shadow:none;background:var(--bg-card);border-radius:var(--radius-lg)}
+.stitch-card{padding:var(--s4)}
+.stitch-card+.stitch-card{margin-top:var(--s3)}
+.app-header{border-bottom:1px solid var(--border-subtle);background:var(--bg-surface);gap:var(--s4)}
+.mode-button{border-radius:var(--radius-md);font-weight:600;color:var(--text-muted);transition:background .15s,color .15s}
+.mode-button.active{background:var(--cyan-tint);color:var(--text-main);box-shadow:inset 0 -2px 0 var(--cyan-primary)}
+.mode-button:hover:not(.active){color:var(--text-main);background:rgba(255,255,255,.04)}
+.btn-primary{background:var(--cyan-primary);color:#04161a;font-weight:700;border:0;border-radius:var(--radius-md);box-shadow:none}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-secondary,.btn-icon,.toggle-chip,.source-btn{border-radius:var(--radius-md);border:1px solid var(--border-strong);background:transparent;color:var(--text-main);transition:border-color .15s,background .15s}
+.btn-secondary:hover,.btn-icon:hover,.toggle-chip:hover,.source-btn:hover{border-color:var(--cyan-line);background:var(--cyan-tint)}
+.toggle-chip.active,.source-btn.active{border-color:var(--cyan-primary);background:var(--cyan-tint);color:var(--text-main)}
+.btn-danger{border-radius:var(--radius-md);box-shadow:none}
+.live-dot{animation:none}
+.valgus-box{border-radius:var(--radius-md)}
+.valgus-num{font-size:1.9rem;font-weight:700}
+.valgus-status{font-size:.72rem;font-weight:700}
+.history-item{border-radius:var(--radius-sm);padding:var(--s2) var(--s3)}
+.studio-page{max-width:1280px;margin-inline:auto;padding:var(--s5) var(--s4)}
+.studio-page-header p{color:var(--text-muted);max-width:68ch}
+:focus-visible{outline:none;box-shadow:var(--focus-ring)!important;border-radius:var(--radius-sm)}
+button,.toggle-chip,.source-btn,.speed-chip,select{min-height:32px;cursor:pointer}
+@media (hover:none){button,.toggle-chip,.source-btn,select{min-height:44px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:900px){
+  .app-header{flex-wrap:wrap}
+  .mode-nav{order:3;width:100%;overflow-x:auto}
+  .control-ribbon,.input-source-group,.ribbon-left{flex-wrap:wrap}
+  .app-main{display:flex;flex-direction:column;gap:var(--s4)}
+  .dashboard-sidebar{width:100%}
+  .btn-text{font-size:.78rem}
+}
+
+/* Reports: print or save as PDF shows only the report, on white */
+.report-disclaimer{color:var(--text-muted);font-size:.8rem;margin-top:var(--s4);max-width:68ch}
+@media print{
+  body *{visibility:hidden}
+  .bio-report,.bio-report *{visibility:visible}
+  .modal-backdrop,.modal-card,.modal-body,.studio-page{position:static!important;overflow:visible!important;max-height:none!important;height:auto!important;background:none!important;box-shadow:none!important}
+  .bio-report{position:absolute;left:0;top:0;width:100%;color:#111;background:#fff}
+  .bio-report *{color:#111!important;background:transparent!important;border-color:#ccc!important;box-shadow:none!important}
+  .bio-report .summary-card,.bio-report .report-section{break-inside:avoid}
+}

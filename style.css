@@ -2,7 +2,6 @@
    ACL-Shield & AdaptiFit - Pro Sports Biomechanics Studio Stylesheet
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
   --bg-base: #080a0f;
@@ -25,8 +24,8 @@
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
-  --font-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Manrope', system-ui, sans-serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   --radius-sm: 6px;
@@ -70,13 +69,11 @@ body {
 
 .brand-text h1,
 .gauge-num,
-.metric-value,
 .viewport-title {
   font-family: var(--font-display);
   letter-spacing: 0.03em;
 }
 
-.metric-value,
 .gauge-num,
 #fpsCounter,
 #timeDisplay,
@@ -1349,57 +1346,6 @@ main.app-main {
 }
 
 /* Telemetry Stats Grid */
-.telemetry-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.85rem;
-}
-
-.telemetry-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  transition: transform 0.2s, border-color 0.2s;
-}
-
-.telemetry-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-.card-heading {
-  font-size: 0.73rem;
-  font-weight: 600;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.card-stat {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 1.38rem;
-  font-weight: 700;
-  color: var(--text-main);
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.card-unit {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.card-subtext {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-}
 
 /* Live Coaching Feedback Card */
 .feedback-card {
@@ -2198,9 +2144,6 @@ main.app-main {
   .btn-report-action .btn-text, .btn-settings-action .btn-text {
     display: none;
   }
-  .btn-symbol {
-    font-size: 1.05rem;
-  }
   .control-ribbon {
     padding: 0.6rem 0.85rem;
     gap: 0.6rem;
@@ -2300,19 +2243,6 @@ main.app-main {
     max-width: 110px;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .telemetry-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.55rem;
-  }
-  .telemetry-card {
-    padding: 0.65rem;
-  }
-  .card-stat {
-    font-size: 1.15rem;
-  }
-  .card-heading {
-    font-size: 0.68rem;
   }
   .viewport-toolbar {
     padding: 0.5rem 0.75rem;
@@ -2971,9 +2901,6 @@ main.app-main {
 /* ==========================================================================
    Header User Profile & Account Dropdown
    ========================================================================== */
-.user-profile-menu-container {
-  position: relative;
-}
 
 .profile-badge-btn {
   display: flex;

@@ -138,6 +138,36 @@ export class AthleteProfileManager {
     return sessionRecord;
   }
 
+  /** Merge athletes/sessions loaded from the cloud. Returns true if anything was added. */
+  mergeCloud(data) {
+    if (!data) return false;
+    let changed = false;
+    for (const row of data.athletes || []) {
+      if (this.athletes.some((a) => a.id === row.id)) continue;
+      this.athletes.push({
+        id: row.id, name: row.name, sport: row.sport, position: row.position,
+        dominantLeg: row.dominant_leg, injuryHistory: row.injury_history, notes: row.notes || '',
+        createdAt: new Date(row.created_at).toLocaleDateString(), sessions: []
+      });
+      changed = true;
+    }
+    for (const s of data.sessions || []) {
+      const athlete = this.athletes.find((a) => a.id === s.athlete_id);
+      if (!athlete || (athlete.sessions || []).some((x) => x.sessionId === s.id)) continue;
+      const when = new Date(s.created_at);
+      (athlete.sessions = athlete.sessions || []).push({
+        sessionId: s.id, date: when.toLocaleDateString(), time: when.toLocaleTimeString(), mode: s.mode, sport: s.sport,
+        exercise: s.exercise, durationSeconds: s.duration_seconds, totalReps: s.total_reps, maxRiskScore: s.max_risk_score,
+        avgRiskScore: s.avg_risk_score, lessScore: s.less_score, jumpHeightCm: Number(s.jump_height_cm),
+        asymmetryIndex: s.asymmetry_index, maxValgusCollapse: Number(s.max_valgus_collapse), _ts: when.getTime()
+      });
+      changed = true;
+    }
+    this.athletes.forEach((a) => a.sessions && a.sessions.sort((x, y) => (y._ts || 0) - (x._ts || 0)));
+    if (changed) this.save();
+    return changed;
+  }
+
   deleteAthlete(id) {
     if (this.athletes.length <= 1) {
       alert('Cannot delete the only remaining profile.');

@@ -82,21 +82,7 @@ export class AuthManager {
     }
     
     // Seed with a default demonstration user
-    const defaultSalt = 'usr_demo_1';
-    const defaultUsers = [
-      {
-        id: 'usr_demo_1',
-        name: 'Dr. Marcus Vance',
-        email: 'marcus.vance@sportsbiomechanics.io',
-        passwordSalt: defaultSalt,
-        passwordHash: this.hashPassword('password123', defaultSalt),
-        role: 'Biomechanist / Head Coach',
-        sport: 'basketball',
-        provider: 'local',
-        avatarUrl: '',
-        createdAt: new Date().toLocaleDateString()
-      }
-    ];
+    const defaultUsers = [];
     this.saveRegisteredUsers(defaultUsers);
     return defaultUsers;
   }
@@ -453,24 +439,4 @@ export class AuthManager {
     return this.currentUser;
   }
 
-  /**
-   * Update active user profile
-   */
-  updateCurrentUser(updates) {
-    if (!this.currentUser) return null;
-    this.currentUser = { ...this.currentUser, ...updates };
-    this.saveSession(this.currentUser, true);
-    
-    // Also update in registered list if local user
-    if (this.currentUser.provider === 'local') {
-      const idx = this.registeredUsers.findIndex(u => u.id === this.currentUser.id);
-      if (idx !== -1) {
-        this.registeredUsers[idx] = { ...this.registeredUsers[idx], ...updates };
-        this.saveRegisteredUsers(this.registeredUsers);
-      }
-    }
-
-    this.notifyListeners('update', this.currentUser);
-    return this.currentUser;
-  }
 }

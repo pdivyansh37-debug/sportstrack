@@ -31,6 +31,7 @@ import { AlertManager } from './alertManager.js';
 import { AuthManager } from './auth.js';
 import { classifyGymExercise, GYM_DATASET_STATS } from './gymModel.js';
 import { BiomechTwin3D } from './twin3d.js';
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 import { SupabaseClient } from './supabaseClient.js';
 
 // Landmark Temporal Smoother for High-Accuracy Pose Tracking
@@ -529,6 +530,7 @@ function initAuthUI() {
       const remember = elements.rememberMeCheck ? elements.rememberMeCheck.checked : true;
       try {
         const user = authManager.signInWithCredentials(email, password, remember);
+        syncCloud(email, password, user.name);
         showAuthAlert('Welcome back! Entering Movement Lab...', 'success');
         setTimeout(() => handleAuthLogin(user), 350);
       } catch (err) {
@@ -548,6 +550,7 @@ function initAuthUI() {
       const sport = elements.regSport ? elements.regSport.value : 'basketball';
       try {
         const user = authManager.signUp(name, email, password, role, sport);
+        syncCloud(email, password, name);
         showAuthAlert('Account created successfully! Entering Movement Lab...', 'success');
         setTimeout(() => handleAuthLogin(user), 400);
       } catch (err) {
@@ -692,7 +695,7 @@ function updateUserHeaderUI() {
   }
   if (elements.userHeaderAvatar) {
     if (user.avatarUrl) {
-      elements.userHeaderAvatar.innerHTML = `<img src="${user.avatarUrl}" alt="${user.name}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
+      elements.userHeaderAvatar.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
     } else {
       const initials = user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || '👤';
       elements.userHeaderAvatar.textContent = initials;
@@ -757,9 +760,29 @@ function stopAllStreams() {
   state.isDemoRunning = false;
 }
 
+/**
+ * Cloud sync: link this login to a cloud account (created on first use), upload local data,
+ * then merge anything stored from other devices. Guest and Google logins stay local-only.
+ */
+async function syncCloud(email, password, name = '') {
+  if (!supabaseClient.isConfigured()) return;
+  let r = await supabaseClient.signIn(email, password);
+  if (!r.ok && r.invalid) r = await supabaseClient.signUp(email, password, name);
+  if (!r.ok || !supabaseClient.isSignedIn()) {
+    showAuthAlert(r.needsConfirmation ? 'Check your email to confirm your cloud account.' : 'Cloud sync is unavailable. Your data is saved on this device.', 'info');
+    return;
+  }
+  await supabaseClient.pushAll(athleteManager.athletes);
+  if (athleteManager.mergeCloud(await supabaseClient.fetchAll())) {
+    updateAthleteUI();
+    renderAthleteHistory();
+  }
+}
+
 function handleSignOut() {
   stopAllStreams();
   authManager.signOut();
+  supabaseClient.signOut();
   if (elements.userProfileContainer) {
     elements.userProfileContainer.classList.remove('open');
   }
@@ -1036,9 +1059,9 @@ function setupEventListeners() {
   elements.closeModalBtn.addEventListener('click', () => {
     elements.reportModal.classList.remove('active');
   });
-  elements.printReportBtn.addEventListener('click', () => {
-    window.print();
-  });
+  elements.printReportBtn.addEventListener('click', () => window.print());
+  const dlHtml = document.getElementById('downloadReportHtmlBtn');
+  if (dlHtml) dlHtml.addEventListener('click', () => ReportGenerator.downloadHTML(elements.reportContent.innerHTML, `repshield-report-${new Date().toISOString().slice(0, 10)}.html`));
 
   if (elements.closeAthleteModalBtn) {
     elements.closeAthleteModalBtn.addEventListener('click', () => {
@@ -1223,11 +1246,11 @@ function initSettingsUI() {
   if (elements.enableAudioSiren) elements.enableAudioSiren.checked = alertManager.settings.enableAudioSiren;
   if (elements.enableWebhookToggle) elements.enableWebhookToggle.checked = alertManager.settings.enableWebhook;
   if (elements.webhookUrlInput) elements.webhookUrlInput.value = alertManager.settings.webhookUrl || '';
-  if (elements.clinicNameInput) elements.clinicNameInput.value = alertManager.settings.clinicName || 'ACL-Shield Movement Lab';
+  if (elements.clinicNameInput) elements.clinicNameInput.value = alertManager.settings.clinicName || 'RepShield';
   if (elements.supabaseUrlInput) elements.supabaseUrlInput.value = supabaseClient.url || '';
   if (elements.supabaseAnonKeyInput) elements.supabaseAnonKeyInput.value = supabaseClient.anonKey || '';
   if (elements.supabaseStatusText) {
-    elements.supabaseStatusText.textContent = supabaseClient.isConfigured() ? 'Configured' : 'Local Only';
+    elements.supabaseStatusText.textContent = supabaseClient.isSignedIn() ? 'Synced' : supabaseClient.isConfigured() ? 'Configured' : 'Local only';
     elements.supabaseStatusText.style.color = supabaseClient.isConfigured() ? 'var(--cyan-primary)' : 'var(--text-muted)';
   }
   if (elements.coachEmailInput) elements.coachEmailInput.value = alertManager.settings.coachEmail || '';
@@ -1264,7 +1287,7 @@ function saveAllSettings() {
     enableVoiceAlert: isVoiceAlertActive,
     enableWebhook: elements.enableWebhookToggle.checked,
     webhookUrl: elements.webhookUrlInput.value.trim(),
-    clinicName: elements.clinicNameInput ? elements.clinicNameInput.value.trim() || 'ACL-Shield Movement Lab' : 'ACL-Shield Movement Lab',
+    clinicName: elements.clinicNameInput ? elements.clinicNameInput.value.trim() || 'RepShield' : 'RepShield',
     coachEmail: elements.coachEmailInput.value.trim()
   });
 
@@ -1298,14 +1321,14 @@ function renderIncidentLogs() {
     item.className = 'incident-item';
     item.innerHTML = `
       <div style="display: flex; justify-content: space-between; font-weight: 600;">
-        <span>🚨 ${inc.riskScore}% Peak Valgus</span>
+        <span>${inc.riskScore}% peak valgus</span>
         <span style="color: var(--rose-danger); font-size: 0.75rem;">${inc.timestamp}</span>
       </div>
       <div style="font-size: 0.75rem; color: var(--text-muted);">
-        ${inc.athleteName} • ${inc.exercise} • LESS: ${inc.lessScore}/15
+        ${escapeHtml(inc.athleteName)} • ${escapeHtml(inc.exercise)} • LESS: ${inc.lessScore}/15
       </div>
       <div style="font-size: 0.75rem; color: #cbd5e1; margin-top: 2px;">
-        ${inc.feedback}
+        ${escapeHtml(inc.feedback)}
       </div>
     `;
     elements.incidentLogsList.appendChild(item);
@@ -1633,7 +1656,7 @@ function renderClinicalReportsTab() {
   elements.tabReportContent.innerHTML = ReportGenerator.generateHTMLReport(reportData, state.reportFormat);
 
   if (elements.tabSupabaseStatus) {
-    elements.tabSupabaseStatus.textContent = supabaseClient.isConfigured() ? 'Connected' : 'Local Only';
+    elements.tabSupabaseStatus.textContent = supabaseClient.isSignedIn() ? 'Synced' : supabaseClient.isConfigured() ? 'Sign in to sync' : 'Local only';
     elements.tabSupabaseStatus.style.color = supabaseClient.isConfigured() ? 'var(--emerald-safe)' : 'var(--text-muted)';
   }
   if (elements.tabWebhookStatus) {
@@ -3145,7 +3168,7 @@ function renderAthleteHistory() {
     card.style.borderLeft = `3px solid ${isHigh ? '#ef4444' : '#10b981'}`;
     card.innerHTML = `
       <div style="display: flex; justify-content: space-between; font-weight: 600;">
-        <span>${s.exercise}</span>
+        <span>${escapeHtml(s.exercise)}</span>
         <span style="color: ${isHigh ? '#ef4444' : '#10b981'};">${s.maxRiskScore}% Peak Risk</span>
       </div>
       <div style="color: var(--text-muted); font-size: 0.75rem;">
@@ -3255,7 +3278,7 @@ function buildSessionReportData() {
 
   return {
     athleteName: athlete ? athlete.name : 'Athlete / Patient',
-    clinicName: alertManager.settings?.clinicName || 'ACL-Shield Movement Lab',
+    clinicName: alertManager.settings?.clinicName || 'RepShield',
     sport: state.currentSport.toUpperCase(),
     mode: state.currentMode === 'shield' ? 'ACL-Shield (Injury Screener)' : 'AdaptiFit (Inclusive Coach)',
     exerciseName: elements.exerciseSelect?.options[elements.exerciseSelect.selectedIndex]?.text || state.exerciseId,
@@ -3285,9 +3308,9 @@ function showBiomechanicalReport() {
   const reportData = buildSessionReportData();
   const savedRecord = athleteManager.saveSessionToActiveAthlete(reportData);
   const activeAthlete = athleteManager.getActiveAthlete();
-  const userEmail = authManager.getCurrentUser()?.email || 'guest@aclshield.local';
-  if (supabaseClient.isConfigured() && activeAthlete && savedRecord) {
-    supabaseClient.saveSession(activeAthlete, { ...savedRecord, clinicName: reportData.clinicName }, userEmail);
+  if (supabaseClient.isSignedIn() && activeAthlete && savedRecord) {
+    const { peakSnapshotUrl, ...payload } = reportData;
+    supabaseClient.saveSession(activeAthlete, { ...savedRecord, clinicName: reportData.clinicName }, payload);
   }
 
   const reportHTML = ReportGenerator.generateHTMLReport(reportData, state.reportFormat);

@@ -226,7 +226,7 @@ describe('kinematics math functions', () => {
       lessScore: 1,
       peakSnapshotUrl: 'javascript:alert(1)'
     });
-    expect(html).toContain('CLEARED FOR SPORT');
+    expect(html).toContain('Strong form this session');
     expect(html).not.toContain('javascript:alert(1)');
   });
 

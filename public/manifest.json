@@ -1,11 +1,11 @@
 {
-  "name": "RepShield • GymForm AI Studio",
+  "name": "RepShield",
   "short_name": "RepShield",
-  "description": "Zero-hardware AI gym form analyzer, squat/deadlift/curl biomechanics, and ML dataset studio.",
+  "description": "Check your lifting form with a camera or video.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#080a0f",
-  "theme_color": "#00d4ff",
+  "theme_color": "#38bdd0",
   "icons": [
     {
       "src": "/logo.jpg",

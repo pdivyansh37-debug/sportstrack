@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RepShield • GymForm AI — Strength Biomechanics & Form Studio</title>
+  <title>RepShield: lifting form analysis</title>
   <meta name="description" content="Check your lifting form with a camera or video: real-time feedback on squats, deadlifts, lunges, jumps and curls." />
   <meta name="theme-color" content="#0a1013" />
   <link rel="icon" type="image/jpeg" href="/logo.jpg" />
@@ -30,6 +30,7 @@
 
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="polish.css" />
 </head>
 <body>
   <!-- Top Navigation Bar -->
@@ -40,16 +41,16 @@
       </div>
       <div class="brand-text">
         <h1>RepShield</h1>
-        <div class="tagline">GYM BIOMECHANICS STUDIO</div>
+        <div class="tagline">Lifting form analysis</div>
       </div>
     </div>
 
     <!-- Stitch 4-Tab Studio Navigation -->
-    <nav class="mode-nav studio-tabs">
+    <nav class="mode-nav studio-tabs" aria-label="Main sections">
       <button id="navLiveStudio" class="mode-button active" data-tab="live">Live Studio</button>
       <button id="navVideoCompare" class="mode-button" data-tab="compare">Video Compare</button>
       <button id="navProtocolsAthletes" class="mode-button" data-tab="protocols">Protocols &amp; Athletes</button>
-      <button id="navClinicalReports" class="mode-button" data-tab="reports">Clinical Reports</button>
+      <button id="navClinicalReports" class="mode-button" data-tab="reports">Reports</button>
     </nav>
 
     <!-- Header Actions -->
@@ -65,7 +66,7 @@
           <span class="profile-sport-tag" id="athleteHeaderSport">STRENGTH</span>
         </span>
       </button>
-      <button id="reportBtn" class="btn-icon btn-report-action" title="Open Clinical Report Modal">
+      <button id="reportBtn" class="btn-icon btn-report-action" title="Open report">
         <span class="btn-text">Report</span>
       </button>
       <button id="settingsBtn" class="btn-icon btn-settings-action" title="System Settings • Voice, Cloud Sync & Alerts">
@@ -119,26 +120,26 @@
       <button id="sourceUploadBtn" class="source-btn">Upload Video</button>
       <button id="sourceCompareBtn" class="source-btn">Video Compare</button>
       <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime" style="display: none;" />
-      <button id="toggleFlawBtn" class="source-btn" style="border-color: var(--amber-warn); color: var(--amber-warn);">Perfect Form: ON</button>
+      <button id="toggleFlawBtn" class="source-btn" style="border-color: var(--amber-warn); color: var(--amber-warn);">Simulate good form</button>
       <button id="mirrorToggleBtn" class="source-btn" style="display: none; border-color: var(--cyan-primary); color: var(--cyan-primary);">Mirrored: ON</button>
       <button id="calibrateBtn" class="source-btn" style="display: none; border-color: var(--purple-accent); color: #fff; background: rgba(139, 92, 246, 0.25);">Calibrate Body</button>
     </div>
   </div>
 
   <!-- Main Application Body -->
-  <main class="app-main">
+  <main class="app-main" id="main">
     <!-- Left Column: Video Viewport & Overlays -->
     <section class="viewport-card">
       <div class="viewport-header">
         <div class="viewport-title">
-          <span>Real-Time Biomechanical Stream</span>
+          <span>Live analysis</span>
         </div>
         <div class="viewport-header-status">
           <div id="framingPill" class="hud-pill" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">Body Aligned
           </div>
           <div class="live-badge">
             <span class="live-dot"></span>
-            <span>AI Vision Active</span>
+            <span>Tracking</span>
           </div>
         </div>
       </div>
@@ -153,7 +154,7 @@
             <span>Simulator</span>
           </div>
           <div id="privacyShieldPill" class="hud-pill" style="display: none; border-color: var(--emerald-safe); color: var(--emerald-safe);">
-            <span>PRIVACY SHIELD • DIGITAL TWIN</span>
+            <span>Privacy mode</span>
           </div>
           <div class="hud-pill">
             <span id="fpsCounter">60 FPS</span>
@@ -170,7 +171,7 @@
 
         <!-- Interactive 3D Camera Orbit & Angle Presets HUD -->
         <div id="twin3dCameraBar" class="twin3d-camera-bar">
-          <span class="twin3d-hint">3D WEBGL • DRAG TO ORBIT 360° • SCROLL ZOOM</span>
+          <span class="twin3d-hint">Drag to rotate, scroll to zoom</span>
           <div class="twin3d-preset-group">
             <button type="button" class="twin3d-preset-btn active" data-cam-preset="iso">3D Iso</button>
             <button type="button" class="twin3d-preset-btn" data-cam-preset="front">Front FPPA</button>
@@ -269,7 +270,7 @@
       <div id="simulationControlBar" class="video-scrubber-bar simulation-bar">
         <div class="sim-bar-grid">
           <div class="sim-field">
-            <label for="simClipSelect">SIMULATION CLIP</label>
+            <label for="simClipSelect">Demo clip</label>
             <select id="simClipSelect" class="custom-select">
               <option value="squat">Barbell_Squat_Pro.mp4</option>
               <option value="deadlift">Deadlift_RDL_Hinge.mp4</option>
@@ -280,14 +281,14 @@
             </select>
           </div>
           <div class="sim-field">
-            <label for="simScenarioSelect">FORM SCENARIO</label>
+            <label for="simScenarioSelect">Form scenario</label>
             <select id="simScenarioSelect" class="custom-select">
               <option value="optimal">Optimal Alignment (Safe)</option>
               <option value="valgus">Moderate Valgus / Flaw</option>
             </select>
           </div>
           <div class="sim-field">
-            <label>PLAYBACK SPEED</label>
+            <label>Playback speed</label>
             <div class="speed-chips" id="simSpeedChips">
               <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.25">0.25x</button>
               <button type="button" class="speed-chip sim-speed-chip" data-sim-speed="0.5">0.5x</button>
@@ -295,8 +296,8 @@
             </div>
           </div>
           <div class="sim-field sim-loop-field">
-            <label>LOOP CLIP</label>
-            <button type="button" id="simLoopToggleBtn" class="toggle-chip active">AUTO-REPLAY</button>
+            <label>Loop</label>
+            <button type="button" id="simLoopToggleBtn" class="toggle-chip active">Auto-replay</button>
           </div>
         </div>
       </div>
@@ -305,11 +306,11 @@
       <div id="offCamPrivacyBar" class="video-scrubber-bar offcam-privacy-bar" style="display: none;">
         <div class="offcam-kv-group">
           <div class="offcam-kv">
-            <span class="offcam-k">VIDEO INPUT</span>
-            <strong class="offcam-v-safe">DISABLED (PRIVACY)</strong>
+            <span class="offcam-k">Video input</span>
+            <strong class="offcam-v-safe">Off (privacy mode)</strong>
           </div>
           <div class="offcam-kv">
-            <span class="offcam-k">ACTIVE TELEMETRY</span>
+            <span class="offcam-k">Tracking data</span>
             <strong>33 World Landmarks • 3D</strong>
           </div>
         </div>
@@ -359,12 +360,12 @@
           </div>
           <div class="valgus-pair-grid">
             <div id="valgusLeftBox" class="valgus-box safe">
-              <span class="valgus-lbl">LEFT KNEE</span>
+              <span class="valgus-lbl">Left knee</span>
               <span id="valgusLeftVal" class="valgus-num">180°</span>
               <span id="valgusLeftStatus" class="valgus-status">SAFE</span>
             </div>
             <div id="valgusRightBox" class="valgus-box safe">
-              <span class="valgus-lbl">RIGHT KNEE</span>
+              <span class="valgus-lbl">Right knee</span>
               <span id="valgusRightVal" class="valgus-num">180°</span>
               <span id="valgusRightStatus" class="valgus-status">SAFE</span>
             </div>
@@ -379,19 +380,19 @@
           </div>
           <div class="jump-2x2-grid">
             <div class="jump-cell">
-              <span class="jump-lbl">JUMP HEIGHT</span>
+              <span class="jump-lbl">Jump height</span>
               <span id="jumpHeightVal" class="jump-val">0 cm</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">FLIGHT / HANG</span>
+              <span class="jump-lbl">Flight time</span>
               <span id="hangTimeVal" class="jump-val">— ms</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">GROUND CONTACT</span>
+              <span class="jump-lbl">Ground contact</span>
               <span id="gctRsiVal" class="jump-val">— ms</span>
             </div>
             <div class="jump-cell">
-              <span class="jump-lbl">IMPACT G-FORCE</span>
+              <span class="jump-lbl">Impact force</span>
               <span id="impactGVal" class="jump-val" style="color: var(--cyan-primary);">— G</span>
             </div>
           </div>
@@ -473,7 +474,7 @@
     <section class="analytics-section">
       <div class="chart-card">
         <div class="section-title-bar">
-          <h3>Real-Time Kinematic Waveform</h3>
+          <h3>Joint angle over time</h3>
           <span style="font-size: 0.75rem; color: var(--text-dim);">Dynamic Valgus & Flexion Waveform</span>
         </div>
         <div class="chart-wrapper">
@@ -483,7 +484,7 @@
 
       <div class="history-card">
         <div class="section-title-bar">
-          <h3>Repetition Log & Quality</h3>
+          <h3>Rep log</h3>
           <span style="font-size: 0.75rem; color: var(--text-dim);">Live Form Grade</span>
         </div>
         <div id="historyList" class="history-list"></div>
@@ -493,7 +494,7 @@
     <!-- Global Action Bar -->
     <footer class="action-bar">
       <div class="action-btn-group">
-        <button id="downloadBtn" class="btn-primary" onclick="document.getElementById('reportBtn').click()">View Clinical Report</button>
+        <button id="downloadBtn" class="btn-primary" onclick="document.getElementById('reportBtn').click()">View report</button>
         <details class="export-menu">
           <summary class="btn-secondary">Export Data</summary>
           <div class="export-menu-panel">
@@ -824,17 +825,17 @@
     </div>
   </div>
 
-  <!-- Biomechanical Assessment Report Modal -->
+  <!-- Session report Modal -->
   <div id="reportModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 1rem;">
-          <h2>Biomechanical Assessment Report</h2>
+          <h2>Session report</h2>
           <div class="selector-group" style="margin-bottom: 0;">
             <select id="reportFormatSelect" class="custom-select" style="font-size: 0.8rem; padding: 4px 10px;">
-              <option value="clinical">Clinical Orthopedic Report</option>
-              <option value="performance">Athletic Performance Summary</option>
-              <option value="patient">Patient / Athlete Summary Card</option>
+              <option value="clinical">Detailed report</option>
+              <option value="performance">Training summary</option>
+              <option value="patient">Quick summary</option>
             </select>
           </div>
         </div>
@@ -843,10 +844,11 @@
       <div id="reportContent" class="modal-body"></div>
       <div class="modal-footer">
         <button id="modalExcelBtn" class="btn-secondary" style="border-color: var(--emerald-safe); color: var(--emerald-safe);">
-          <span></span> Download Excel (.xlsx)
+          Download Excel (.xlsx)
         </button>
+        <button id="downloadReportHtmlBtn" class="btn-secondary">Download .html</button>
         <button id="printReportBtn" class="btn-primary">
-          <span></span> Print / Save PDF
+          Print or save as PDF
         </button>
       </div>
     </div>
@@ -952,28 +954,28 @@
 
         <div class="login-features-list">
           <div class="login-feature-item">
-            <span class="feature-icon">🛡️</span>
+            <span class="feature-icon"></span>
             <div>
               <strong>Dynamic Knee Valgus (FPPA) Screening</strong>
               <span>Sub-degree frontal plane angular collapse tracking for non-contact ACL strain prevention</span>
             </div>
           </div>
           <div class="login-feature-item">
-            <span class="feature-icon">📊</span>
+            <span class="feature-icon"></span>
             <div>
               <strong>LESS Protocol & Jump Kinematics</strong>
               <span>Clinical landing error score, ground impact G-force & vertical hang-time telemetry</span>
             </div>
           </div>
           <div class="login-feature-item">
-            <span class="feature-icon">♿</span>
+            <span class="feature-icon"></span>
             <div>
               <strong>AdaptiFit Inclusive Movement Lab</strong>
               <span>Seated wheelchair calisthenics, stroke rehab ROM & audio-guided voice coaching</span>
             </div>
           </div>
           <div class="login-feature-item">
-            <span class="feature-icon">📑</span>
+            <span class="feature-icon"></span>
             <div>
               <strong>Longitudinal Reports & Excel Export</strong>
               <span>Multi-sheet session telemetry logs with automated clinical PDF summaries</span>
@@ -982,9 +984,9 @@
         </div>
 
         <div class="login-security-badges">
-          <span class="sec-badge">🔒 100% Client-Side Privacy</span>
-          <span class="sec-badge">⚡ Real-Time WebGL/Wasm</span>
-          <span class="sec-badge">🌐 Google OAuth 2.0 Ready</span>
+          <span class="sec-badge">100% Client-Side Privacy</span>
+          <span class="sec-badge">Real-Time WebGL/Wasm</span>
+          <span class="sec-badge">Google OAuth 2.0 Ready</span>
         </div>
       </div>
 
@@ -1019,7 +1021,7 @@
 
             <div class="google-config-hint">
               <button id="openGoogleConfigFromLoginBtn" type="button" class="btn-text-link">
-                ⚙️ Configure Google Cloud Client ID
+                Configure Google Cloud Client ID
               </button>
             </div>
           </div>
@@ -1040,7 +1042,7 @@
             <div class="form-group">
               <label for="loginEmail">Email Address</label>
               <div class="input-with-icon">
-                <span class="input-icon">✉️</span>
+                <span class="input-icon"></span>
                 <input type="email" id="loginEmail" class="form-input" placeholder="coach@sportsbiomechanics.io" autocomplete="email" required />
               </div>
             </div>
@@ -1051,9 +1053,9 @@
                 <button type="button" id="forgotPasswordBtn" class="btn-text-link">Forgot password?</button>
               </div>
               <div class="input-with-icon">
-                <span class="input-icon">🔒</span>
+                <span class="input-icon"></span>
                 <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" autocomplete="current-password" required />
-                <button type="button" id="togglePasswordBtn" class="password-toggle-btn" title="Toggle password visibility">👁️</button>
+                <button type="button" id="togglePasswordBtn" class="password-toggle-btn" title="Toggle password visibility"></button>
               </div>
             </div>
 
@@ -1065,7 +1067,7 @@
             </div>
 
             <button type="submit" id="submitSignInBtn" class="btn-auth-submit">
-              <span>⚡ Sign In to Movement Lab</span>
+              <span>Sign In to Movement Lab</span>
             </button>
           </form>
 
@@ -1074,7 +1076,7 @@
             <div class="form-group">
               <label for="regName">Full Name</label>
               <div class="input-with-icon">
-                <span class="input-icon">👤</span>
+                <span class="input-icon"></span>
                 <input type="text" id="regName" class="form-input" placeholder="e.g. Elena Vance" required />
               </div>
             </div>
@@ -1082,7 +1084,7 @@
             <div class="form-group">
               <label for="regEmail">Email Address</label>
               <div class="input-with-icon">
-                <span class="input-icon">✉️</span>
+                <span class="input-icon"></span>
                 <input type="email" id="regEmail" class="form-input" placeholder="elena.vance@athletics.org" autocomplete="email" required />
               </div>
             </div>
@@ -1102,12 +1104,12 @@
               <div class="form-group">
                 <label for="regSport">Primary Focus Sport</label>
                 <select id="regSport" class="custom-select form-input">
-                  <option value="basketball">🏀 Basketball</option>
-                  <option value="football">⚽ Football / Soccer</option>
-                  <option value="badminton">🏸 Badminton / Volleyball</option>
-                  <option value="running">🏃 Athletics / Track</option>
-                  <option value="skiing">🎿 Skiing</option>
-                  <option value="general">🧘 General Fitness & Rehab</option>
+                  <option value="basketball">Basketball</option>
+                  <option value="football">Football / Soccer</option>
+                  <option value="badminton">Badminton / Volleyball</option>
+                  <option value="running">Athletics / Track</option>
+                  <option value="skiing">Skiing</option>
+                  <option value="general">General Fitness & Rehab</option>
                 </select>
               </div>
             </div>
@@ -1115,13 +1117,13 @@
             <div class="form-group">
               <label for="regPassword">Password (6+ characters)</label>
               <div class="input-with-icon">
-                <span class="input-icon">🔒</span>
+                <span class="input-icon"></span>
                 <input type="password" id="regPassword" class="form-input" placeholder="Create password" autocomplete="new-password" minlength="6" required />
               </div>
             </div>
 
             <button type="submit" id="submitSignUpBtn" class="btn-auth-submit">
-              <span>✨ Create Movement Lab Account</span>
+              <span>Create Movement Lab Account</span>
             </button>
           </form>
 
@@ -1129,7 +1131,7 @@
           <div class="guest-access-wrapper">
             <div class="guest-divider"><span>OR</span></div>
             <button type="button" id="guestLoginBtn" class="btn-guest-login">
-              <span>⚡ Quick Demo Mode (Guest Access)</span>
+              <span>Quick Demo Mode (Guest Access)</span>
             </button>
           </div>
 
@@ -1144,7 +1146,7 @@
     <div class="modal-card" style="max-width: 640px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.35rem;">⚙️</span>
+          <span style="font-size: 1.35rem;"></span>
           <div>
             <h2>Google Cloud OAuth 2.0 Setup</h2>
             <div style="font-size: 0.75rem; color: var(--text-dim);">Configure your Google Cloud Web Client ID for live Google Sign-In</div>
@@ -1179,7 +1181,7 @@
               Reset to Default
             </button>
             <button type="submit" class="btn-primary">
-              💾 Save Google Client ID
+              Save Google Client ID
             </button>
           </div>
         </form>
@@ -1192,7 +1194,7 @@
     <div class="modal-card" style="max-width: 480px;">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.35rem;">🔑</span>
+          <span style="font-size: 1.35rem;"></span>
           <div>
             <h2>Password Recovery</h2>
             <div style="font-size: 0.75rem; color: var(--text-dim);">Reset your Movement Lab credentials</div>
@@ -1212,7 +1214,7 @@
           <div id="forgotPassFeedback" style="font-size: 0.82rem; margin-bottom: 1rem; display: none;"></div>
           <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button type="submit" class="btn-primary" style="width: 100%;">
-              ✉️ Send Reset Instructions
+              Send Reset Instructions
             </button>
           </div>
         </form>

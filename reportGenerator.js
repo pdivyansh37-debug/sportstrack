@@ -20,8 +20,8 @@ export class ReportGenerator {
    */
   static generateHTMLReport(sessionData, format = 'clinical') {
     const {
-      athleteName: rawAthleteName = 'Athlete / Patient',
-      clinicName: rawClinicName = 'ACL-Shield Movement Lab',
+      athleteName: rawAthleteName = 'Lifter',
+      clinicName: rawClinicName = 'RepShield',
       sport: rawSport = 'Basketball',
       mode: rawMode = 'ACL-Shield',
       exerciseName: rawExerciseName = 'Drop Jump / Squat Assessment',
@@ -47,7 +47,7 @@ export class ReportGenerator {
     } = sessionData;
 
     const rtsReadiness = Math.max(0, Math.min(100, Math.round(100 - (Number(maxRiskScore) || 0) * 0.65 - (Number(asymmetryIndex) || 0) * 0.25 - (Number(lessScore) || 0) * 1.5)));
-    const rtsTier = rtsReadiness >= 85 ? 'CLEARED FOR SPORT' : rtsReadiness >= 65 ? 'SUPERVISED PROGRESSION' : 'RESTRICTED / REHAB';
+    const rtsTier = rtsReadiness >= 85 ? 'Strong form this session' : rtsReadiness >= 65 ? 'Some form issues to work on' : 'Form needs attention';
     const rtsColor = rtsReadiness >= 85 ? '#22c55e' : rtsReadiness >= 65 ? '#f59e0b' : '#ef4444';
     const safeSnapshotUrl = typeof peakSnapshotUrl === 'string' && peakSnapshotUrl.startsWith('data:image/') ? peakSnapshotUrl : '';
 
@@ -107,7 +107,7 @@ export class ReportGenerator {
         <div class="bio-report performance-format">
           <header class="report-header">
             <div class="report-title-group">
-              <h2>⚡ ATHLETIC PERFORMANCE & KINEMATICS REPORT</h2>
+              <h2>Training summary</h2>
               <p class="report-sub">Sport: ${sport} • Protocol: ${exerciseName}</p>
             </div>
             <div class="report-meta">
@@ -169,7 +169,8 @@ export class ReportGenerator {
           </section>
 
           <footer class="report-footer">
-            <p>ACL-Shield Sports Science Module • Format: Athletic Performance & Load Analysis</p>
+            <p class="report-disclaimer">Generated from camera-based pose estimates. Treat the numbers as guidance for training, not a medical assessment. See a qualified professional for pain or injury.</p>
+            <p>RepShield • Format: Athletic Performance & Load Analysis</p>
           </footer>
         </div>
       `;
@@ -181,7 +182,7 @@ export class ReportGenerator {
         <div class="bio-report patient-format">
           <header class="report-header">
             <div class="report-title-group">
-              <h2>🏃 MY MOVEMENT & KNEE HEALTH SUMMARY</h2>
+              <h2>Your session summary</h2>
               <p class="report-sub">Personalized Movement Assessment</p>
             </div>
             <div class="report-meta">
@@ -194,7 +195,7 @@ export class ReportGenerator {
             <div class="summary-card" style="border-top: 4px solid ${riskColor}">
               <div class="card-label">KNEE SAFETY RATING</div>
               <div class="card-value" style="color: ${riskColor}">${riskLevel.toUpperCase()}</div>
-              <div class="card-note">${maxRiskScore < 35 ? '✅ Great joint alignment!' : '⚠️ Needs form adjustment'}</div>
+              <div class="card-note">${maxRiskScore < 35 ? 'Great joint alignment!' : 'Needs form adjustment'}</div>
             </div>
 
             <div class="summary-card">
@@ -233,6 +234,7 @@ export class ReportGenerator {
           </section>
 
           <footer class="report-footer">
+            <p class="report-disclaimer">Generated from camera-based pose estimates. Treat the numbers as guidance for training, not a medical assessment. See a qualified professional for pain or injury.</p>
             <p>ACL-Shield & AdaptiFit • Patient-Friendly Health Card</p>
           </footer>
         </div>
@@ -244,7 +246,7 @@ export class ReportGenerator {
       <div class="bio-report clinical-format">
         <header class="report-header">
           <div class="report-title-group">
-            <h2>CLINICAL BIOMECHANICS &amp; ACL RISK ASSESSMENT</h2>
+            <h2>Lifting form report</h2>
             <p class="report-sub">${clinicName} • ${mode} • Sport: ${sport}</p>
           </div>
           <div class="report-meta">
@@ -293,7 +295,7 @@ export class ReportGenerator {
 
         <section class="report-section" style="display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 16px; border:1px solid ${rtsColor}55; border-radius:10px; background:${rtsColor}12; margin-bottom:16px;">
           <div>
-            <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em; color:#9ca3af;">Return-to-Sport (RTS) Readiness Index</div>
+            <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em; color:#9ca3af;">Form score this session Index</div>
             <div style="font-size:1.35rem; font-weight:800; color:${rtsColor};">${rtsReadiness}% — ${rtsTier}</div>
           </div>
           <div style="font-size:0.8rem; color:#cbd5e1; text-align:right;">
@@ -363,6 +365,7 @@ export class ReportGenerator {
         ` : ''}
 
         <footer class="report-footer">
+            <p class="report-disclaimer">Generated from camera-based pose estimates. Treat the numbers as guidance for training, not a medical assessment. See a qualified professional for pain or injury.</p>
           <p>Generated by ACL-Shield & AdaptiFit AI • Clinical & Orthopedic Biomechanical Screening Assessment</p>
         </footer>
       </div>
@@ -372,6 +375,19 @@ export class ReportGenerator {
   /**
    * Downloads multi-sheet native Excel (.xlsx) file using SheetJS
    */
+  /** Save the report as one self-contained, print-ready HTML file. */
+  static downloadHTML(reportHTML, filename = 'repshield-report.html') {
+    const css = `body{font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;max-width:820px;margin:32px auto;padding:0 20px}
+h2,h3{margin:1.2em 0 .4em}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}
+.summary-card,.prescription-item{border:1px solid #ddd;border-radius:6px;padding:12px;margin:8px 0}.report-disclaimer{color:#555;font-size:.85em;margin-top:24px}
+img{max-width:100%}@media print{body{margin:0}}`;
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RepShield report</title><style>${css}</style></head><body>${reportHTML}</body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   static downloadExcel(sessionData, telemetryLogs, filename = 'biomechanics_session.xlsx') {
     if (!window.XLSX) {
       alert('Excel export engine loading... please try again in a moment or use CSV export.');
@@ -383,7 +399,7 @@ export class ReportGenerator {
 
     // Sheet 1: Assessment Summary
     const summaryData = [
-      { Metric: 'Athlete Name', Value: sessionData.athleteName || 'Athlete / Patient' },
+      { Metric: 'Athlete Name', Value: sessionData.athleteName || 'Lifter' },
       { Metric: 'Sport Mode', Value: sessionData.sport || 'Basketball' },
       { Metric: 'Assessment Mode', Value: sessionData.mode || 'ACL-Shield' },
       { Metric: 'Protocol', Value: sessionData.exerciseName || 'Squat Assessment' },
