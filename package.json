@@ -7,6 +7,7 @@
   "version": "1.0.0",
   "description": "Check your lifting form with a camera or video: joint angles, rep counting and shareable reports.",
   "dependencies": {
+    "chart.js": "4.4.7",
     "three": "^0.187.0"
   },
   "scripts": {

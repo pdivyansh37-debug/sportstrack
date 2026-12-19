@@ -25,7 +25,7 @@ Copy your Supabase URL and anon key into a `.env` file:
 VITE_SUPABASE_URL=...
 VITE_SUPABASE_ANON_KEY=...
 ```
-Run `supabase_schema.sql` in the Supabase SQL editor. Cloud sync is optional; without it, data stays in the browser.
+Run `supabase_schema.sql` in the Supabase SQL editor. Accounts (email and Google) are handled by Supabase, so no password is stored in the browser. Without a configured Supabase project, only guest mode works and data stays in the browser. For Google sign-in, enable the Google provider in Supabase and paste the same client ID in the app's Settings.
 
 ## Deploy
 Vercel and Netlify both run `npm run build` and serve `dist/`.

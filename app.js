@@ -27,6 +27,8 @@ import {
 
 import { drawCyberBackdrop, drawBodySilhouetteStencil, drawCenterAlignmentGrid, drawBiomechanicalSkeleton, drawAngleAnnotations, drawJointTrajectoryTrails } from './renderer.js';
 import { AthleteProfileManager } from './athleteProfile.js';
+import Chart from 'chart.js/auto';
+window.Chart = Chart; // the telemetry chart code reads the global
 import { TrainingSetup } from './trainingSetup.js';
 import { SetSummaryModal } from './setSummary.js';
 import { VoiceCoach } from './voiceCoach.js';
@@ -110,6 +112,7 @@ const athleteManager = new AthleteProfileManager();
 const voiceCoach = new VoiceCoach();
 const alertManager = new AlertManager();
 const supabaseClient = new SupabaseClient();
+authManager.attach(supabaseClient);
 const trainingSetup = new TrainingSetup({
   athleteManager,
   onSaved: (athlete) => supabaseClient.syncAthlete(athlete),
@@ -167,11 +170,6 @@ const elements = {
   athleteHeaderName: document.getElementById('athleteHeaderName'),
   athleteHeaderSport: document.getElementById('athleteHeaderSport'),
   signOutBtn: document.getElementById('signOutBtn'),
-  profileSideToggleBtn: document.getElementById('profileSideToggleBtn'),
-  profileSideDrawer: document.getElementById('profileSideDrawer'),
-  profileDrawerBackdrop: document.getElementById('profileDrawerBackdrop'),
-  closeProfileDrawerBtn: document.getElementById('closeProfileDrawerBtn'),
-  sideLauncherAvatar: document.getElementById('sideLauncherAvatar'),
   
   // Login Portal Form Elements
   authCardTitle: document.getElementById('authCardTitle'),
@@ -224,7 +222,6 @@ const elements = {
   demoBadge: document.getElementById('demoBadge'),
   sourceCameraBtn: document.getElementById('sourceCameraBtn'),
   sourceUploadBtn: document.getElementById('sourceUploadBtn'),
-  sourceCompareBtn: document.getElementById('sourceCompareBtn'),
   sourceDemoBtn: document.getElementById('sourceDemoBtn'),
   annotationCanvas: document.getElementById('annotationCanvas'),
   compareStage: document.getElementById('compareStage'),
@@ -452,6 +449,7 @@ async function initApp() {
   // Verify login status
   if (authManager.isLoggedIn()) {
     const user = authManager.getCurrentUser();
+    syncCloud();
     if (elements.loginPortal) {
       elements.loginPortal.classList.remove('active');
       elements.loginPortal.style.display = 'none';
@@ -483,6 +481,11 @@ function initAuthUI() {
     if (event === 'login' || event === 'update') {
       updateUserHeaderUI();
     }
+    if (event === 'login' && user?.provider === 'google') {
+      syncCloud();
+      handleAuthLogin(user);
+    }
+    if (event === 'error') showAuthAlert(user?.message || 'Sign-in failed.', 'error');
   });
 
   // Athlete Profile button directly opens the profile modal
@@ -494,36 +497,6 @@ function initAuthUI() {
   if (elements.signOutBtn) {
     elements.signOutBtn.addEventListener('click', handleSignOut);
   }
-
-  // Docked side profile drawer toggle
-  const setProfileDrawerOpen = (open) => {
-    if (elements.profileSideDrawer) elements.profileSideDrawer.hidden = !open;
-    if (elements.profileDrawerBackdrop) elements.profileDrawerBackdrop.hidden = !open;
-    if (elements.profileSideToggleBtn) {
-      elements.profileSideToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-  };
-  if (elements.profileSideToggleBtn) {
-    elements.profileSideToggleBtn.addEventListener('click', () => {
-      const isOpen = elements.profileSideDrawer ? !elements.profileSideDrawer.hidden : false;
-      setProfileDrawerOpen(!isOpen);
-    });
-  }
-  if (elements.closeProfileDrawerBtn) {
-    elements.closeProfileDrawerBtn.addEventListener('click', () => setProfileDrawerOpen(false));
-  }
-  if (elements.profileDrawerBackdrop) {
-    elements.profileDrawerBackdrop.addEventListener('click', () => setProfileDrawerOpen(false));
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && elements.profileSideDrawer && !elements.profileSideDrawer.hidden) {
-      setProfileDrawerOpen(false);
-    }
-  });
-  ['athleteBadgeBtn', 'planBtn', 'reportBtn', 'settingsBtn', 'signOutBtn'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('click', () => setProfileDrawerOpen(false));
-  });
 
   // Tab switcher in login portal
   if (elements.tabSignInBtn && elements.tabSignUpBtn) {
@@ -554,14 +527,7 @@ function initAuthUI() {
       try {
         showAuthAlert('Connecting to Google Identity Services...', 'info');
         const res = await authManager.signInWithGooglePrompt();
-        if (res && res.user) {
-          if (res.isSimulated) {
-            showAuthAlert('Signed in with Google Simulation Account! (Configure your Google Cloud Client ID anytime via Settings)', 'success');
-          } else {
-            showAuthAlert('Google authentication verified successfully!', 'success');
-          }
-          setTimeout(() => handleAuthLogin(res.user), 450);
-        }
+        void res;
       } catch (err) {
         showAuthAlert(err.message || 'Google sign-in encountered an error.', 'error');
       }
@@ -575,15 +541,16 @@ function initAuthUI() {
 
   // Sign In form submit
   if (elements.signInForm) {
-    elements.signInForm.addEventListener('submit', (e) => {
+    elements.signInForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = elements.loginEmail ? elements.loginEmail.value : '';
       const password = elements.loginPassword ? elements.loginPassword.value : '';
       const remember = elements.rememberMeCheck ? elements.rememberMeCheck.checked : true;
       try {
-        const user = authManager.signInWithCredentials(email, password, remember);
-        syncCloud(email, password, user.name);
-        showAuthAlert('Welcome back! Entering Movement Lab...', 'success');
+        showAuthAlert('Signing in...', 'info');
+        const user = await authManager.signInWithCredentials(email, password);
+        syncCloud();
+        showAuthAlert('Welcome back!', 'success');
         setTimeout(() => handleAuthLogin(user), 350);
       } catch (err) {
         showAuthAlert(err.message, 'error');
@@ -593,17 +560,22 @@ function initAuthUI() {
 
   // Sign Up form submit
   if (elements.signUpForm) {
-    elements.signUpForm.addEventListener('submit', (e) => {
+    elements.signUpForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = elements.regName ? elements.regName.value : '';
       const email = elements.regEmail ? elements.regEmail.value : '';
       const password = elements.regPassword ? elements.regPassword.value : '';
-      const role = elements.regRole ? elements.regRole.value : 'Athlete / Player';
-      const sport = elements.regSport ? elements.regSport.value : 'basketball';
+      const role = 'Lifter';
+      const sport = 'strength';
       try {
-        const user = authManager.signUp(name, email, password, role, sport);
-        syncCloud(email, password, name);
-        showAuthAlert('Account created successfully! Entering Movement Lab...', 'success');
+        showAuthAlert('Creating your account...', 'info');
+        const user = await authManager.signUp(name, email, password, role, sport);
+        if (user.needsConfirmation) {
+          showAuthAlert('Account created. Check your email to confirm it, then sign in.', 'success');
+          return;
+        }
+        syncCloud();
+        showAuthAlert('Account created.', 'success');
         setTimeout(() => handleAuthLogin(user), 400);
       } catch (err) {
         showAuthAlert(err.message, 'error');
@@ -615,7 +587,7 @@ function initAuthUI() {
   if (elements.guestLoginBtn) {
     elements.guestLoginBtn.addEventListener('click', () => {
       const user = authManager.loginAsGuest();
-      showAuthAlert('Continuing as Demo Coach & Biomechanist...', 'info');
+      showAuthAlert('Continuing as a guest. Your data stays on this device.', 'info');
       setTimeout(() => handleAuthLogin(user), 300);
     });
   }
@@ -625,7 +597,8 @@ function initAuthUI() {
     elements.togglePasswordBtn.addEventListener('click', () => {
       const isPass = elements.loginPassword.type === 'password';
       elements.loginPassword.type = isPass ? 'text' : 'password';
-      elements.togglePasswordBtn.textContent = isPass ? '🙈' : '👁️';
+      elements.togglePasswordBtn.textContent = isPass ? 'Hide' : 'Show';
+      elements.togglePasswordBtn.setAttribute('aria-pressed', String(isPass));
     });
   }
 
@@ -747,13 +720,10 @@ function updateUserHeaderUI() {
   }
   if (elements.userHeaderAvatar) {
     if (user.avatarUrl) {
-      const avatarImg = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
-      elements.userHeaderAvatar.innerHTML = avatarImg;
-      if (elements.sideLauncherAvatar) elements.sideLauncherAvatar.innerHTML = avatarImg;
+      elements.userHeaderAvatar.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
     } else {
       const initials = user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || '👤';
       elements.userHeaderAvatar.textContent = initials;
-      if (elements.sideLauncherAvatar) elements.sideLauncherAvatar.textContent = initials;
     }
   }
 }
@@ -820,14 +790,8 @@ function stopAllStreams() {
  * Cloud sync: link this login to a cloud account (created on first use), upload local data,
  * then merge anything stored from other devices. Guest and Google logins stay local-only.
  */
-async function syncCloud(email, password, name = '') {
-  if (!supabaseClient.isConfigured()) return;
-  let r = await supabaseClient.signIn(email, password);
-  if (!r.ok && r.invalid) r = await supabaseClient.signUp(email, password, name);
-  if (!r.ok || !supabaseClient.isSignedIn()) {
-    showAuthAlert(r.needsConfirmation ? 'Check your email to confirm your cloud account.' : 'Cloud sync is unavailable. Your data is saved on this device.', 'info');
-    return;
-  }
+async function syncCloud() {
+  if (!supabaseClient.isSignedIn()) return;
   await supabaseClient.pushAll(athleteManager.athletes);
   if (athleteManager.mergeCloud(await supabaseClient.fetchAll())) {
     updateAthleteUI();
@@ -896,9 +860,6 @@ function setupEventListeners() {
 
   elements.sourceCameraBtn.addEventListener('click', () => switchVideoSource('camera'));
   elements.sourceUploadBtn.addEventListener('click', () => elements.videoFileInput.click());
-  if (elements.sourceCompareBtn) {
-    elements.sourceCompareBtn.addEventListener('click', () => switchVideoSource('compare'));
-  }
   elements.sourceDemoBtn.addEventListener('click', () => switchVideoSource('demo'));
 
   elements.videoFileInput.addEventListener('change', handleFileUpload);
@@ -907,7 +868,7 @@ function setupEventListeners() {
     elements.toggleFlawBtn.addEventListener('click', () => {
       state.demoWithValgusFlaw = !state.demoWithValgusFlaw;
       elements.toggleFlawBtn.classList.toggle('active', state.demoWithValgusFlaw);
-      elements.toggleFlawBtn.textContent = state.demoWithValgusFlaw ? '⚠️ Valgus Flaw: ON' : '✨ Perfect Form: ON';
+      elements.toggleFlawBtn.textContent = state.demoWithValgusFlaw ? 'Demo: knee collapse' : 'Demo: good form';
       voiceCoach.speak(state.demoWithValgusFlaw ? 'Simulating knee valgus collapse' : 'Simulating optimal form');
     });
   }
@@ -1019,7 +980,7 @@ function setupEventListeners() {
       state.demoWithValgusFlaw = e.target.value === 'valgus';
       if (elements.toggleFlawBtn) {
         elements.toggleFlawBtn.classList.toggle('active', state.demoWithValgusFlaw);
-        elements.toggleFlawBtn.textContent = state.demoWithValgusFlaw ? '⚠️ Valgus Flaw: ON' : '✨ Perfect Form: ON';
+        elements.toggleFlawBtn.textContent = state.demoWithValgusFlaw ? 'Demo: knee collapse' : 'Demo: good form';
       }
     });
   }
@@ -1431,7 +1392,8 @@ function handleExcelDownload() {
   const duration = Math.round((Date.now() - state.sessionStartTime) / 1000);
 
   const sessionSummary = {
-    athleteName: athlete ? athlete.name : 'Athlete / Patient',
+    athleteName: athlete ? athlete.name : 'Lifter',
+    athleteProfile: athlete ? { goal: athlete.goal, muscles: athlete.muscles, weightKg: athlete.weightKg, heightCm: athlete.heightCm } : null,
     sport: state.currentSport.toUpperCase(),
     mode: state.currentMode === 'shield' ? 'Strength AI' : 'Adaptive Gym',
     exerciseName: elements.exerciseSelect.options[elements.exerciseSelect.selectedIndex].text,
@@ -2196,9 +2158,6 @@ async function switchVideoSource(source) {
 
   elements.sourceCameraBtn.classList.toggle('active', source === 'camera');
   elements.sourceUploadBtn.classList.toggle('active', source === 'upload');
-  if (elements.sourceCompareBtn) {
-    elements.sourceCompareBtn.classList.toggle('active', source === 'compare');
-  }
   elements.sourceDemoBtn.classList.toggle('active', source === 'demo');
   elements.demoBadge.style.display = source === 'demo' ? 'flex' : 'none';
   if (elements.toggleFlawBtn) {

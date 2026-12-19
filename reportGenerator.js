@@ -1,3 +1,4 @@
+import { goalLabel } from './trainingSetup.js';
 /**
  * Biomechanical Report & Data Export Generator
  * Produces multi-format clinical/performance reports, PDF printing, and native Excel (.xlsx), CSV, JSON exports.
@@ -47,6 +48,7 @@ export class ReportGenerator {
       asymmetryIndex = 0,
       peakSnapshotUrl = '',
       repHistory = [],
+      athleteProfile = null,
       timestamp: rawTimestamp = new Date().toLocaleString()
     } = sessionData;
 
@@ -56,6 +58,7 @@ export class ReportGenerator {
     const safeSnapshotUrl = typeof peakSnapshotUrl === 'string' && peakSnapshotUrl.startsWith('data:image/') ? peakSnapshotUrl : '';
 
     const athleteName = ReportGenerator.escapeHtml(rawAthleteName);
+    const profileMeta = ReportGenerator.profileRows(athleteProfile);
     const clinicName = ReportGenerator.escapeHtml(rawClinicName);
     const sport = ReportGenerator.escapeHtml(rawSport);
     const mode = ReportGenerator.escapeHtml(rawMode);
@@ -115,7 +118,7 @@ export class ReportGenerator {
               <p class="report-sub">Sport: ${sport} • Protocol: ${exerciseName}</p>
             </div>
             <div class="report-meta">
-              <div><strong>Athlete:</strong> ${athleteName}</div>
+              <div><strong>Athlete:</strong> ${athleteName}</div>${profileMeta}
               <div><strong>Date:</strong> ${timestamp}</div>
               <div><strong>Duration:</strong> ${Math.floor(durationSeconds / 60)}m ${durationSeconds % 60}s</div>
             </div>
@@ -254,7 +257,7 @@ export class ReportGenerator {
             <p class="report-sub">${clinicName} • ${mode} • Sport: ${sport}</p>
           </div>
           <div class="report-meta">
-            <div><strong>Athlete:</strong> ${athleteName}</div>
+            <div><strong>Athlete:</strong> ${athleteName}</div>${profileMeta}
             <div><strong>Date:</strong> ${timestamp}</div>
             <div><strong>Protocol:</strong> ${exerciseName}</div>
             <div><strong>Duration:</strong> ${Math.floor(durationSeconds / 60)}m ${durationSeconds % 60}s</div>
@@ -380,6 +383,15 @@ export class ReportGenerator {
    * Downloads multi-sheet native Excel (.xlsx) file using SheetJS
    */
   /** Save the report as one self-contained, print-ready HTML file. */
+  /** Height, weight and training focus from the lifter's setup, shown in the report header. */
+  static profileRows(p) {
+    if (!p) return '';
+    const e = ReportGenerator.escapeHtml;
+    const body = [Number(p.heightCm) > 0 && `${Math.round(p.heightCm)} cm`, Number(p.weightKg) > 0 && `${Math.round(p.weightKg * 10) / 10} kg`].filter(Boolean).join(' / ');
+    const focus = [goalLabel(p.goal), Array.isArray(p.muscles) ? p.muscles.join(', ') : ''].filter(Boolean).join(' | ');
+    return (body ? `<div><strong>Height / weight:</strong> ${e(body)}</div>` : '') + (focus ? `<div><strong>Training focus:</strong> ${e(focus)}</div>` : '');
+  }
+
   static downloadHTML(reportHTML, filename = 'repshield-report.html') {
     const css = `body{font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;max-width:820px;margin:32px auto;padding:0 20px}
 h2,h3{margin:1.2em 0 .4em}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}

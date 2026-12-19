@@ -695,12 +695,15 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
   /**
    * Jump Kinematics & Hang-Time Calculator
    */
+  const JUMP_REF_BODY_SIZE = 0.7;
+
   export class JumpKinematicsTracker {
     constructor() {
       this.reset();
     }
 
     reset() {
+      this.bodySize = null; // on-screen nose-to-ankle distance (fraction of frame height), smoothed
       this.inFlight = false;
       this.takeoffTime = null;
       this.lastLandingTime = null;
@@ -710,6 +713,13 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
       this.lastRsi = 0;
       this.lastImpactGForce = 0;
       this.baselineAnkleY = null;
+    }
+
+    trackBodySize(landmarks, ankleY) {
+      const nose = landmarks[POSE_LANDMARKS.NOSE];
+      const size = nose ? ankleY - nose.y : 0;
+      if (size < 0.2 || size > 1) return; // head or feet not plausibly in view: keep the last good value
+      this.bodySize = this.bodySize === null ? size : this.bodySize * 0.98 + size * 0.02;
     }
 
     update(landmarks, nowMs = performance.now()) {
@@ -723,6 +733,7 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
 
       if (this.baselineAnkleY === null) {
         this.baselineAnkleY = currentAnkleY;
+        this.trackBodySize(landmarks, currentAnkleY);
         return null;
       }
 
@@ -733,8 +744,12 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
 
       const elevation = this.baselineAnkleY - currentAnkleY; // positive when airborne
       const now = nowMs;
+      if (!this.inFlight && Math.abs(elevation) < 0.02) this.trackBodySize(landmarks, currentAnkleY);
+      // Thresholds are tuned for a body filling about 70% of the frame; scale them to the actual size
+      // so standing nearer or farther from the camera does not cause missed or false jumps.
+      const scale = Math.min(1.3, Math.max(0.5, (this.bodySize ?? JUMP_REF_BODY_SIZE) / JUMP_REF_BODY_SIZE));
 
-      if (!this.inFlight && elevation > 0.045) {
+      if (!this.inFlight && elevation > 0.045 * scale) {
         // Takeoff detected -> compute Ground Contact Time if we had a prior landing
         if (this.lastLandingTime) {
           const gct = Math.round(now - this.lastLandingTime);
@@ -744,7 +759,7 @@ export function evaluateACLRisk(landmarks, exerciseType = 'squat', sportId = 'ge
         }
         this.inFlight = true;
         this.takeoffTime = now;
-      } else if (this.inFlight && elevation < 0.015) {
+      } else if (this.inFlight && elevation < 0.015 * scale) {
         // Landing detected
         this.inFlight = false;
         this.lastLandingTime = now;

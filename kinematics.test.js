@@ -18,7 +18,6 @@ import {
   POSE_LANDMARKS
 } from './kinematics.js';
 import { ReportGenerator } from './reportGenerator.js';
-import { AuthManager } from './auth.js';
 import { AlertManager } from './alertManager.js';
 import { SupabaseClient } from './supabaseClient.js';
 import { classifyGymExercise, recommendCorrectiveExercises, GYM_DATASET_STATS } from './gymModel.js';
@@ -209,6 +208,26 @@ describe('kinematics math functions', () => {
     expect(j2.rsi).toBe(2);
   });
 
+  it('JumpKinematicsTracker scales its thresholds to how large the body is in frame', () => {
+    const pose = (noseY, ankleY) => {
+      const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+      lm[POSE_LANDMARKS.NOSE] = { x: 0.5, y: noseY, z: 0, visibility: 0.99 };
+      lm[POSE_LANDMARKS.LEFT_ANKLE] = { x: 0.55, y: ankleY, z: 0, visibility: 0.99 };
+      lm[POSE_LANDMARKS.RIGHT_ANKLE] = { x: 0.45, y: ankleY, z: 0, visibility: 0.99 };
+      return lm;
+    };
+    // Far from the camera (small body): a 0.03 lift is a real jump
+    const far = new JumpKinematicsTracker();
+    far.update(pose(0.55, 0.85), 0);
+    far.update(pose(0.52, 0.82), 100);
+    expect(far.update(pose(0.55, 0.85), 500).jumpCompleted).toBe(true);
+    // Close to the camera (large body): a 0.05 wobble is noise, not a jump
+    const near = new JumpKinematicsTracker();
+    near.update(pose(0.05, 0.95), 0);
+    near.update(pose(0.0, 0.9), 100);
+    expect(near.update(pose(0.05, 0.95), 500).jumpCompleted).toBeUndefined();
+  });
+
   it('ReportGenerator.escapeHtml should sanitize XSS payloads in report metadata', () => {
     const html = ReportGenerator.generateHTMLReport({
       athleteName: '<script>alert(1)</script>',
@@ -217,6 +236,17 @@ describe('kinematics math functions', () => {
     });
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('ReportGenerator shows the lifter profile and escapes it', () => {
+    const html = ReportGenerator.generateHTMLReport({
+      athleteName: 'Dev', sport: 'strength', exerciseName: 'Squat',
+      athleteProfile: { goal: 'strength', muscles: ['Legs', '<b>x</b>'], weightKg: 80, heightCm: 175 }
+    });
+    expect(html).toContain('175 cm');
+    expect(html).toContain('80 kg');
+    expect(html).toContain('Get stronger');
+    expect(html).not.toContain('<b>x</b>');
   });
 
   it('ReportGenerator should include RTS Readiness and reject unsafe snapshot URLs', () => {
@@ -228,19 +258,6 @@ describe('kinematics math functions', () => {
     });
     expect(html).toContain('Strong form this session');
     expect(html).not.toContain('javascript:alert(1)');
-  });
-
-  it('AuthManager should hash passwords and validate signUp/signIn', () => {
-    const auth = new AuthManager();
-    const user = auth.signUp('Test Coach', 'coach@example.com', 'secret123', 'Coach', 'cricket');
-    expect(user.email).toBe('coach@example.com');
-    const stored = auth.registeredUsers.find(u => u.email === 'coach@example.com');
-    expect(stored.password).toBeUndefined();
-    expect(stored.passwordHash).toBeTruthy();
-
-    expect(() => auth.signInWithCredentials('coach@example.com', 'wrongpass')).toThrow();
-    const signedIn = auth.signInWithCredentials('coach@example.com', 'secret123');
-    expect(signedIn.name).toBe('Test Coach');
   });
 
   it('AlertManager should trigger on threshold breach and respect cooldown', () => {

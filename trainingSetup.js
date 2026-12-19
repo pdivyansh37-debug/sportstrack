@@ -20,6 +20,8 @@ const EXERCISES = {
 };
 const LIMITS = { kg: [25, 300], cm: [100, 230] };
 
+export const goalLabel = (id) => GOALS.find((g) => g.id === id)?.label || '';
+
 export function recommendExercises(goal, muscles) {
   const wanted = new Set(muscles);
   return Object.entries(EXERCISES)

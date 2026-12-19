@@ -62,9 +62,9 @@ export class SupabaseClient {
     return true;
   }
 
-  async signUp(email, password, name = '') {
+  async signUp(email, password, name = '', extra = {}) {
     if (!this.isConfigured()) return { ok: false, message: 'Cloud sync is not configured.' };
-    const r = await this.#auth('signup', { email, password, data: { name } });
+    const r = await this.#auth('signup', { email, password, data: { name, ...extra } });
     if (!r.ok) return r;
     const signedIn = this.#store(r.data);
     return { ok: true, needsConfirmation: !signedIn };
@@ -76,6 +76,26 @@ export class SupabaseClient {
     if (!r.ok) return r;
     this.#store(r.data);
     return { ok: true };
+  }
+
+  async signInWithIdToken(idToken, provider = 'google') {
+    if (!this.isConfigured()) return { ok: false, message: 'Cloud sync is not configured.' };
+    const r = await this.#auth('token?grant_type=id_token', { provider, id_token: idToken });
+    if (!r.ok) return r;
+    this.#store(r.data);
+    return { ok: true };
+  }
+
+  /** The signed-in account in the shape the app uses, or null. */
+  getUser() {
+    const u = this.session?.user;
+    if (!u) return null;
+    const m = u.user_metadata || {};
+    return {
+      id: u.id, email: u.email, name: m.name || m.full_name || (u.email || '').split('@')[0],
+      avatarUrl: m.avatar_url || m.picture || '', role: m.role || 'Lifter', sport: m.sport || 'strength',
+      provider: u.app_metadata?.provider === 'google' ? 'google' : 'email', lastLogin: new Date().toISOString()
+    };
   }
 
   async signOut() {
